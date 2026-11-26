@@ -225,9 +225,12 @@ public class BatchRecordService {
                 .collect(Collectors.toSet());
     }
 
-    /** The source batch must be in veg, not already cloned from, and the same variety as the clones. */
+    /**
+     * The source batch is optional. When one is chosen it must be in veg, not already
+     * cloned from, and the same variety as the clones.
+     */
     private void checkCloneSource(BatchRecordEntry e, Variety variety) {
-        require(e.getSource() != null, "Choose the source batch.");
+        if (e.getSource() == null) return;
         Batch src = batchRepo.findByBatchCode(e.getSource()).orElse(null);
         require(src != null && totalsFor(src).isInVeg(), "Batch " + e.getSource() + " isn't in veg, so clones can't be cut from it.");
         require(!usedCloneSources(e.getId(), EnumSet.of(BatchEntryStatus.PENDING, BatchEntryStatus.APPROVED)).contains(e.getSource()),

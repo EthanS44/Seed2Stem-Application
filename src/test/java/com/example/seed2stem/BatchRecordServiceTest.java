@@ -603,6 +603,17 @@ class BatchRecordServiceTest {
     }
 
     @Test
+    void submit_cloning_sourceBatchIsOptional() {
+        BatchRecordEntry e = cloningFrom(null, blueDream);
+        when(runRepo.findById(10L)).thenReturn(Optional.of(run));
+        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
+
+        service.submitRun(10L, List.of());
+
+        assertEquals(BatchEntryStatus.PENDING, e.getStatus());
+    }
+
+    @Test
     void submit_cloning_sourceMustBeInVegNotYetClonedAndSameVariety() {
         Batch src = vegBatch();
         when(runRepo.findById(10L)).thenReturn(Optional.of(run));

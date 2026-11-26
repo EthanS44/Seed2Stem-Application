@@ -10,7 +10,7 @@ public enum BatchAction {
     RECEIVE_SEEDS("Receive seeds",
             "Asks for variety, seed count, supplier or source, lot number and destination room. Creates batch YYMMDD-VVV-Room."),
     CLONING("Cloning",
-            "Asks for the source batch (a batch in veg not yet cloned from), variety, clones cut and destination room. The first entry of the day for a variety and room creates the batch; later entries join it."),
+            "Asks for variety, clones cut, destination room and, optionally, the source batch (a batch in veg not yet cloned from). The first entry of the day for a variety and room creates the batch; later entries join it."),
     TRANSFER_TO_VEG("Transfer to veg",
             "Asks for the batch, the veg room and plants moved. The batch moves to that room on approval. Veg comes before flowering but is optional."),
     TRANSFER_TO_FLOWER("Transfer to flower",
