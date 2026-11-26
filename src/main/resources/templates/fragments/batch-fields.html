@@ -63,6 +63,8 @@
                         th:attr="data-selected=${batchEntry.batch != null ? batchEntry.batch.id : ''}">
                     <option value="">Choose a room first…</option>
                 </select>
+                <div class="form-text" id="batchInfo"
+                     th:text="${batchAction.isTransfer()} ? 'Any batch, from any room. It moves to the room above once approved.' : 'Suggested from the room — confirm or change.'">Suggested from the room — confirm or change.</div>
             </div>
         </div>
 
@@ -110,6 +112,7 @@
                 <div class="col-md-6">
                     <label class="form-label fw-semibold" for="br_plantCount">Number of plants you moved</label>
                     <input type="number" class="form-control" id="br_plantCount" name="br_plantCount" min="1" step="1" required th:value="${batchEntry.plantCount}">
+                    <div class="form-text" id="actionHint"></div>
                 </div>
             </th:block>
 
@@ -155,10 +158,12 @@
                 <div class="col-md-6">
                     <label class="form-label fw-semibold" for="br_plantCount">Plants cut down</label>
                     <input type="number" class="form-control" id="br_plantCount" name="br_plantCount" min="1" step="1" required th:value="${batchEntry.plantCount}">
+                    <div class="form-text" id="actionHint"></div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold" for="br_weightKg">Wet weight (kg)</label>
                     <input type="number" class="form-control" id="br_weightKg" name="br_weightKg" min="0.001" step="0.001" required th:value="${batchEntry.weightKg}">
+                    <div class="form-text" id="harvestWeightHint">Before any leaves or stems come off.</div>
                 </div>
             </th:block>
 
@@ -298,6 +303,20 @@
 
         function updateBatchInfo() {
             const b = currentBatch();
+            const info = document.getElementById('batchInfo');
+            if (info) info.textContent = b ? 'Stage: ' + b.stage + ' · ' + b.livePlants + ' live plants' + (IS_TRANSFER ? ' · now in ' + b.room : '')
+                : (IS_TRANSFER ? 'Any batch, from any room. It moves to the room above once approved.' : 'Suggested from the room — confirm or change.');
+            const hint = document.getElementById('actionHint');
+            if (hint && b) {
+                if (ACTION === 'TRANSFER_TO_FLOWER') hint.textContent = b.transferable + ' plants left to transfer to flower.' + (room.value ? ' Records "X plants transferred to ' + room.value + ' for flowering".' : '');
+                if (ACTION === 'TRANSFER_TO_VEG') hint.textContent = b.vegTransferable + ' plants left to transfer to veg.' + (room.value ? ' Records "X plants transferred to ' + room.value + ' for veg".' : '');
+                if (ACTION === 'HARVEST') {
+                    const part = document.querySelector('input[name=br_harvestPart]:checked');
+                    hint.textContent = !part ? 'Choose tops or bottoms. ' + b.readyForTops + ' plants still need tops; ' + b.awaitingBottoms + ' are waiting for bottoms.'
+                        : part.value === 'TOPS' ? b.readyForTops + ' plants still need their tops harvested.'
+                        : b.awaitingBottoms + ' plants have their tops off and are waiting for bottoms.';
+                }
+            }
             const onHand = document.getElementById('onHandInfo');
             if (onHand) onHand.textContent = b
                 ? 'On hand for ' + b.code + ': fan leaves and stems ' + kg(b.onHandFanStems) + ' kg · trim ' + kg(b.onHandTrim) + ' kg · dry flower ' + kg(b.onHandDry) + ' kg · live plants ' + b.livePlants
@@ -385,6 +404,13 @@
             field.insertAdjacentElement('afterend', box);
         });
 
+
+        document.querySelectorAll('input[name=br_harvestPart]').forEach(r => r.addEventListener('change', () => {
+            updateBatchInfo();
+            document.getElementById('harvestWeightHint').textContent = r.value === 'TOPS'
+                ? 'Tops only, before any leaves or stems come off.'
+                : 'Bottoms only, before any leaves or stems come off. These plants now count as harvested.';
+        }));
 
         // Cloning: clones are the same variety as the batch they're cut from.
         const cloneSource = ACTION === 'CLONING' ? document.getElementById('br_source') : null;
