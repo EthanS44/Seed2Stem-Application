@@ -70,7 +70,6 @@ class BatchRecordExportServiceTest {
                 approved(BatchAction.TRANSFER_TO_FLOWER, 50, null),
                 tops, bottoms,
                 debuck, trim,
-                approved(BatchAction.DRY_WEIGHT, null, 4.8),
                 destroy, destroyPlants));
         when(batchRecordService.logFor(batch)).thenReturn(log);
         when(batchRecordService.totalsFor(batch)).thenReturn(BatchTotals.of(log));
@@ -89,14 +88,15 @@ class BatchRecordExportServiceTest {
             assertEquals(50.0, num(s, 12, 7));                  // plants harvested (bottoms)
             assertEquals(25.5, num(s, 13, 7), 1e-9);            // harvest (wet) weight, tops + bottoms
             assertEquals("Tops 15.500 kg, bottoms 10.000 kg", text(s, 13, 10));
-            assertEquals(4.8, num(s, 14, 7), 1e-9);             // dry weight
+            assertEquals(6.0, num(s, 14, 7), 1e-9);             // dry weight = flower trimmed
+            assertEquals("From flower trimmed", text(s, 14, 10));
             assertEquals(6.0, num(s, 15, 7), 1e-9);             // flower weight (trimmed)
             assertEquals(6.7, num(s, 16, 7), 1e-9);             // trim incl. fan leaves + stems
             assertEquals(2.1, num(s, 17, 7), 1e-9);             // destroyed by weight only
             assertEquals("Stems 2.100 kg (Ground); Whole plants 2 plants (Compost)", text(s, 17, 10));
             assertEquals("Pat Lee", text(s, 17, 9));
-            assertEquals(14.0, num(s, 18, 7), 1e-9);            // drying/processing loss
-            assertEquals("54.9% of wet weight", text(s, 18, 10));
+            assertEquals(12.8, num(s, 18, 7), 1e-9);            // loss: 25.5 - (3.2 + 2.1 + 1.4 + 6.0)
+            assertEquals("50.2% of wet weight", text(s, 18, 10));
             assertEquals(LocalDate.of(2026, 10, 8), s.getRow(8).getCell(0).getLocalDateTimeCellValue().toLocalDate());
         }
     }

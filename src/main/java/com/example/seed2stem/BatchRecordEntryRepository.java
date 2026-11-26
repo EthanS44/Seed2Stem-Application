@@ -19,6 +19,8 @@ public interface BatchRecordEntryRepository extends JpaRepository<BatchRecordEnt
     /** Pending seeds/cloning entries are attached to a batch number, not a batch, until approval. */
     List<BatchRecordEntry> findByProposedBatchCodeAndBatchIsNullAndStatus(String code, BatchEntryStatus status);
 
+    List<BatchRecordEntry> findByActionAndStatusIn(BatchAction action, Collection<BatchEntryStatus> statuses);
+
     List<BatchRecordEntry> findByActionAndRoomAndStatusOrderByEntryDateDescRecordedAtDesc(
             BatchAction action, Room room, BatchEntryStatus status);
 }

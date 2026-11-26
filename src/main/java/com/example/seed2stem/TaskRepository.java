@@ -9,6 +9,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     // ---- existing (now interpreted as "everything, deleted or not") ----
     List<Task> findByUserCreatedTrue();
     List<Task> findByUserCreatedFalse();
+    List<Task> findByBatchActionAndDeletedFalse(BatchAction batchAction);
     List<Task> findByUserCreatedFalseOrderByTitleAsc();
     long countByUserCreatedFalse();
 

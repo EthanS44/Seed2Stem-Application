@@ -97,8 +97,17 @@
             <!-- CLONING -->
             <th:block th:if="${act == 'CLONING'}">
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="br_source">Mother plant or source batch</label>
-                    <input type="text" class="form-control" id="br_source" name="br_source" required th:value="${batchEntry.source}">
+                    <label class="form-label fw-semibold" for="br_source">Source batch</label>
+                    <select class="form-select" id="br_source" name="br_source" required>
+                        <option value="" th:text="${cloneSources.isEmpty()} ? 'No batches in veg to clone from' : 'Choose a batch in veg…'">Choose a batch in veg…</option>
+                        <option th:each="c : ${cloneSources}" th:value="${c.code}" th:text="${c.label}"
+                                th:attr="data-variety=${c.varietyId}"
+                                th:selected="${batchEntry.source != null and batchEntry.source == c.code}">261020-BLD-B3</option>
+                        <!-- A saved source that's no longer available stays visible, but must be changed to submit. -->
+                        <option th:if="${batchEntry.source != null and !#lists.contains(cloneSources.![code], batchEntry.source)}"
+                                th:value="${batchEntry.source}" th:text="${batchEntry.source + ' (not available)'}" selected>Old source</option>
+                    </select>
+                    <div class="form-text">Batches in veg that haven't been cloned from yet. Sets the variety to match.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label fw-semibold" for="br_plantCount">Number of clones cut</label>
@@ -171,14 +180,10 @@
             <!-- DEBUCK / DESTEM -->
             <th:block th:if="${act == 'DEBUCK_DESTEM'}">
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="br_fanLeafKg">Fan leaves (kg)</label>
-                    <input type="number" class="form-control" id="br_fanLeafKg" name="br_fanLeafKg" min="0" step="0.001" required th:value="${batchEntry.fanLeafKg}">
+                    <label class="form-label fw-semibold" for="br_weightKg">Fan leaves and stems (kg)</label>
+                    <input type="number" class="form-control" id="br_weightKg" name="br_weightKg" min="0" step="0.001" required th:value="${batchEntry.weightKg}">
+                    <div class="form-text">Weigh them together. Held as material awaiting destruction.</div>
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold" for="br_stemKg">Stems (kg)</label>
-                    <input type="number" class="form-control" id="br_stemKg" name="br_stemKg" min="0" step="0.001" required th:value="${batchEntry.stemKg}">
-                </div>
-                <div class="col-12 form-text mt-1">Leaves and stems are held as material awaiting destruction.</div>
             </th:block>
 
             <!-- TRIMMING -->
@@ -191,10 +196,15 @@
                 <div class="col-md-6">
                     <label class="form-label fw-semibold" for="br_flowerTrimmedKg">Flower trimmed (kg)</label>
                     <input type="number" class="form-control" id="br_flowerTrimmedKg" name="br_flowerTrimmedKg" min="0" step="0.001" required th:value="${batchEntry.flowerTrimmedKg}">
+                    <div class="form-text">This is the batch's final dried flower weight.</div>
+                </div>
+                <div class="col-12">
+                    <span class="form-label fw-semibold d-block mb-0">Drying and processing loss</span>
+                    <div class="form-control-plaintext py-0" id="lossPreview">Choose a batch and enter the flower trimmed.</div>
                 </div>
             </th:block>
 
-            <!-- DRY WEIGHT -->
+            <!-- DRY WEIGHT (retired task; kept so runs started before it was retired can finish) -->
             <th:block th:if="${act == 'DRY_WEIGHT'}">
                 <div class="col-md-6">
                     <label class="form-label fw-semibold" for="br_weightKg">Final dried flower weight (kg)</label>
@@ -324,7 +334,7 @@
             }
             const onHand = document.getElementById('onHandInfo');
             if (onHand) onHand.textContent = b
-                ? 'On hand for ' + b.code + ': stems ' + kg(b.onHandStems) + ' kg · fan leaves ' + kg(b.onHandFan) + ' kg · trim ' + kg(b.onHandTrim) + ' kg · dry flower ' + kg(b.onHandDry) + ' kg · live plants ' + b.livePlants
+                ? 'On hand for ' + b.code + ': fan leaves and stems ' + kg(b.onHandFanStems) + ' kg · trim ' + kg(b.onHandTrim) + ' kg · dry flower ' + kg(b.onHandDry) + ' kg · live plants ' + b.livePlants
                 : 'Choose a batch to see material on hand.';
             updateLoss();
         }
@@ -341,10 +351,13 @@
             const out = document.getElementById('lossPreview');
             if (!out) return;
             const b = currentBatch();
-            const dry = num('br_weightKg');
-            if (!b || dry === null) { out.textContent = 'Choose a batch and enter the dry weight.'; return; }
+            // Trimming: flower trimmed is the dry weight, and this entry's trim counts too.
+            const trimming = ACTION === 'TRIMMING';
+            const dry = num(trimming ? 'br_flowerTrimmedKg' : 'br_weightKg');
+            const trim = trimming ? (num('br_trimKg') || 0) : 0;
+            if (!b || dry === null) { out.textContent = trimming ? 'Choose a batch and enter the flower trimmed.' : 'Choose a batch and enter the dry weight.'; return; }
             if (!b.wetKg) { out.textContent = 'No approved wet weight for this batch yet.'; return; }
-            const loss = b.wetKg - (b.fanKg + b.stemKg + b.trimKg + b.dryKg + dry);
+            const loss = b.wetKg - (b.fanStemKg + b.trimKg + trim + b.dryKg + dry);
             out.textContent = kg(loss) + ' kg (' + (loss / b.wetKg * 100).toFixed(1) + '% of ' + kg(b.wetKg) + ' kg wet)';
         }
 
@@ -413,14 +426,23 @@
                 : 'Bottoms only, before any leaves or stems come off. These plants now count as harvested.';
         }));
 
+        // Cloning: clones are the same variety as the batch they're cut from.
+        const cloneSource = ACTION === 'CLONING' ? document.getElementById('br_source') : null;
+        if (cloneSource && varietySel) cloneSource.addEventListener('change', () => {
+            const v = cloneSource.selectedOptions[0] && cloneSource.selectedOptions[0].dataset.variety;
+            if (v) { varietySel.value = v; updateVariety(); }
+        });
+
         room.addEventListener('change', () => { fillBatches(); updateVariety(); updateFilter(); });
         if (batchSel) batchSel.addEventListener('change', updateBatchInfo);
         if (varietySel) {
             varietySel.addEventListener('change', updateVariety);
             document.getElementById('br_newVarietyCode').addEventListener('input', updateVariety);
         }
-        const w = document.getElementById('br_weightKg');
-        if (w) w.addEventListener('input', updateLoss);
+        ['br_weightKg', 'br_flowerTrimmedKg', 'br_trimKg'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('input', updateLoss);
+        });
         const mat = document.getElementById('br_material');
         if (mat) mat.addEventListener('change', updateMaterial);
 

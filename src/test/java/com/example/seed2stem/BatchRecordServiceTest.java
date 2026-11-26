@@ -65,6 +65,22 @@ class BatchRecordServiceTest {
         return e;
     }
 
+    /** An approved batch of Blue Dream that's been transferred to veg in B3, so clones can be cut from it. */
+    private Batch vegBatch() {
+        Batch b = new Batch();
+        b.setId(60L);
+        b.setBatchCode("261001-BLD-B1");
+        b.setVariety(blueDream);
+        b.setRoom(Room.B3);
+        b.setSource(BatchSource.CLONES);
+        BatchRecordEntry veg = approved(BatchAction.TRANSFER_TO_VEG, 20, null);
+        veg.setRoom(Room.B3);
+        lenient().when(batchRepo.findByBatchCode(b.getBatchCode())).thenReturn(Optional.of(b));
+        lenient().when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.APPROVED))
+                .thenReturn(List.of(approved(BatchAction.CLONING, 20, null), veg));
+        return b;
+    }
+
     /** Puts someone on the clock, so they can be chosen as a witness. */
     private User clockedIn(String first, String last) {
         User u = new User(first.toLowerCase(), "h", first, last, AccountType.TECHNICIAN);
@@ -118,12 +134,33 @@ class BatchRecordServiceTest {
         debuck.setStemKg(1.0);
         BatchRecordEntry trim = approved(BatchAction.TRIMMING, null, null);
         trim.setTrimKg(0.5);
-        BatchTotals t = BatchTotals.of(List.of(
-                approved(BatchAction.HARVEST, 10, 10.0), debuck, trim, approved(BatchAction.DRY_WEIGHT, null, 1.5)));
+        trim.setFlowerTrimmedKg(1.5);   // flower trimmed is the final dried weight
+        BatchTotals t = BatchTotals.of(List.of(approved(BatchAction.HARVEST, 10, 10.0), debuck, trim));
 
+        assertEquals(1.5, t.getDryKg(), 1e-9);
         assertEquals(5.0, t.getLossKg(), 1e-9);
         assertEquals(50.0, t.getLossPercent(), 1e-9);
         assertEquals("Dried", t.getStage());
+    }
+
+    @Test
+    void totals_oldWeighInOnlyCountsWhenNoFlowerTrimmed() {
+        BatchTotals old = BatchTotals.of(List.of(approved(BatchAction.HARVEST, 10, 10.0),
+                approved(BatchAction.DRY_WEIGHT, null, 2.0)));
+        assertEquals(2.0, old.getDryKg(), 1e-9);
+        assertTrue(old.isHasDryWeight());
+
+        BatchRecordEntry trim = approved(BatchAction.TRIMMING, null, null);
+        trim.setFlowerTrimmedKg(1.8);
+        BatchTotals both = BatchTotals.of(List.of(approved(BatchAction.HARVEST, 10, 10.0),
+                approved(BatchAction.DRY_WEIGHT, null, 2.0), trim));
+        assertEquals(1.8, both.getDryKg(), 1e-9);
+    }
+
+    @Test
+    void weighDriedFlower_isNoLongerOfferedForNewTasks() {
+        assertFalse(BatchAction.selectable().contains(BatchAction.DRY_WEIGHT));
+        assertTrue(BatchAction.selectable().contains(BatchAction.TRIMMING));
     }
 
     @Test
@@ -135,16 +172,32 @@ class BatchRecordServiceTest {
 
     @Test
     void totals_onHandSubtractsDestroyedMaterial() {
-        BatchRecordEntry debuck = approved(BatchAction.DEBUCK_DESTEM, 10, null);
-        debuck.setStemKg(3.0);
-        debuck.setFanLeafKg(1.0);
+        BatchRecordEntry debuck = approved(BatchAction.DEBUCK_DESTEM, null, 4.0);   // fan leaves and stems together
         BatchRecordEntry destroyed = approved(BatchAction.DESTRUCTION, null, 1.25);
-        destroyed.setMaterial(DestructionMaterial.STEMS);
+        destroyed.setMaterial(DestructionMaterial.FAN_LEAVES_AND_STEMS);
 
         BatchTotals t = BatchTotals.of(List.of(debuck, destroyed));
 
-        assertEquals(1.75, t.getOnHandKg(DestructionMaterial.STEMS), 1e-9);
-        assertEquals(1.0, t.getOnHandKg(DestructionMaterial.FAN_LEAVES), 1e-9);
+        assertEquals(4.0, t.getFanLeafAndStemKg(), 1e-9);
+        assertEquals(2.75, t.getOnHandFanLeafAndStemKg(), 1e-9);
+    }
+
+    @Test
+    void totals_olderSplitFanLeafAndStemEntriesCountTowardTheCombinedWeight() {
+        BatchRecordEntry oldDebuck = approved(BatchAction.DEBUCK_DESTEM, 10, null);
+        oldDebuck.setStemKg(3.0);
+        oldDebuck.setFanLeafKg(1.0);
+        BatchRecordEntry newDebuck = approved(BatchAction.DEBUCK_DESTEM, null, 2.0);
+        BatchRecordEntry oldStemsDestroyed = approved(BatchAction.DESTRUCTION, null, 0.5);
+        oldStemsDestroyed.setMaterial(DestructionMaterial.STEMS);
+
+        BatchTotals t = BatchTotals.of(List.of(oldDebuck, newDebuck, oldStemsDestroyed));
+
+        assertEquals(6.0, t.getFanLeafAndStemKg(), 1e-9);
+        assertEquals(5.5, t.getOnHandFanLeafAndStemKg(), 1e-9);
+        assertEquals(5.5, t.getOnHandKg(DestructionMaterial.STEMS), 1e-9);   // one shared pool
+        assertFalse(DestructionMaterial.selectable().contains(DestructionMaterial.STEMS));
+        assertFalse(DestructionMaterial.selectable().contains(DestructionMaterial.FAN_LEAVES));
     }
 
     @Test
@@ -271,7 +324,7 @@ class BatchRecordServiceTest {
         BatchRecordEntry e = entry(BatchAction.CLONING);
         e.setStatus(BatchEntryStatus.DRAFT);
         e.setVariety(blueDream);
-        e.setSource("Mother #3");
+        e.setSource(vegBatch().getBatchCode());
         e.setPlantCount(40);
         when(runRepo.findById(10L)).thenReturn(Optional.of(run));
         when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
@@ -365,21 +418,19 @@ class BatchRecordServiceTest {
         Batch b = batch(BatchSource.CLONES);
         BatchRecordEntry e = entry(BatchAction.DESTRUCTION);
         e.setBatch(b);
-        e.setMaterial(DestructionMaterial.STEMS);
+        e.setMaterial(DestructionMaterial.FAN_LEAVES_AND_STEMS);
         e.setWeightKg(2.5);
         e.setDestructionMethod("Grind and mix with soil");
         e.setWitness("Pat Lee");
         clockedIn("Pat", "Lee");
-        BatchRecordEntry debuck = approved(BatchAction.DEBUCK_DESTEM, 10, null);
-        debuck.setStemKg(2.0);
-        debuck.setFanLeafKg(0.0);
+        BatchRecordEntry debuck = approved(BatchAction.DEBUCK_DESTEM, null, 2.0);
         when(runRepo.findById(10L)).thenReturn(Optional.of(run));
         when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
         when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.APPROVED)).thenReturn(List.of(debuck));
         when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.PENDING)).thenReturn(List.of(e));
 
         BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
-        assertTrue(ex.getMessage().contains("Only 2.000 kg of stems"));
+        assertTrue(ex.getMessage().contains("Only 2.000 kg of fan leaves and stems"));
     }
 
     @Test
@@ -466,7 +517,9 @@ class BatchRecordServiceTest {
         BatchRecordEntry stems = approved(BatchAction.DESTRUCTION, null, 1.0);
         stems.setMaterial(DestructionMaterial.STEMS);
 
-        BatchTotals t = BatchTotals.of(List.of(approved(BatchAction.DRY_WEIGHT, null, 2.0), dryDestroyed, stems));
+        BatchRecordEntry trimmed = approved(BatchAction.TRIMMING, null, null);
+        trimmed.setFlowerTrimmedKg(2.0);
+        BatchTotals t = BatchTotals.of(List.of(trimmed, dryDestroyed, stems));
 
         assertEquals(0.5, t.getDryFlowerDestroyedKg(), 1e-9);
         assertEquals(1.0, t.getWasteDestroyedKg(), 1e-9);
@@ -479,8 +532,7 @@ class BatchRecordServiceTest {
         Batch b = batch(BatchSource.CLONES);
         BatchRecordEntry e = entry(BatchAction.DEBUCK_DESTEM);
         e.setBatch(b);
-        e.setFanLeafKg(1.0);
-        e.setStemKg(0.5);
+        e.setWeightKg(1.5);
         when(runRepo.findById(10L)).thenReturn(Optional.of(run));
         when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
 
@@ -548,6 +600,70 @@ class BatchRecordServiceTest {
         BatchTotals flowering = BatchTotals.of(List.of(approved(BatchAction.CLONING, 40, null), veg,
                 approved(BatchAction.TRANSFER_TO_FLOWER, 40, null)));
         assertEquals("Flowering", flowering.getStage());
+    }
+
+    @Test
+    void submit_cloning_sourceMustBeInVegNotYetClonedAndSameVariety() {
+        Batch src = vegBatch();
+        when(runRepo.findById(10L)).thenReturn(Optional.of(run));
+
+        // Not in veg: a batch that's only been started.
+        Batch notInVeg = batch(BatchSource.CLONES);
+        when(batchRepo.findByBatchCode(notInVeg.getBatchCode())).thenReturn(Optional.of(notInVeg));
+        when(entryRepo.findByBatchAndStatus(notInVeg, BatchEntryStatus.APPROVED))
+                .thenReturn(List.of(approved(BatchAction.CLONING, 40, null)));
+        BatchRecordEntry e = cloningFrom(notInVeg.getBatchCode(), blueDream);
+        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
+        assertTrue(assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()))
+                .getMessage().contains("isn't in veg"));
+
+        // Already cloned from by another pending task.
+        BatchRecordEntry other = cloningFrom(src.getBatchCode(), blueDream);
+        other.setId(77L);
+        when(entryRepo.findByActionAndStatusIn(eq(BatchAction.CLONING), any())).thenReturn(List.of(other));
+        e = cloningFrom(src.getBatchCode(), blueDream);
+        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
+        assertEquals("Batch 261001-BLD-B1 has already been cloned from.",
+                assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of())).getMessage());
+
+        // Different variety from the source.
+        when(entryRepo.findByActionAndStatusIn(eq(BatchAction.CLONING), any())).thenReturn(List.of());
+        Variety gelato = new Variety("Gelato", "GEL");
+        gelato.setId(6L);
+        e = cloningFrom(src.getBatchCode(), gelato);
+        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
+        assertTrue(assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()))
+                .getMessage().contains("same variety as the source batch (Blue Dream)"));
+    }
+
+    @Test
+    void cloneSources_listBatchesInVegThatHaventBeenClonedFrom() {
+        Batch src = vegBatch();
+        Batch used = vegBatch();
+        used.setId(61L);
+        used.setBatchCode("261002-BLD-B1");
+        BatchRecordEntry veg = approved(BatchAction.TRANSFER_TO_VEG, 10, null);
+        when(entryRepo.findByBatchAndStatus(used, BatchEntryStatus.APPROVED))
+                .thenReturn(List.of(approved(BatchAction.CLONING, 10, null), veg));
+        Batch started = batch(BatchSource.CLONES);
+        when(entryRepo.findByBatchAndStatus(started, BatchEntryStatus.APPROVED))
+                .thenReturn(List.of(approved(BatchAction.CLONING, 40, null)));
+        when(batchRepo.findAllByOrderByStartDateDescIdDesc()).thenReturn(List.of(used, src, started));
+        BatchRecordEntry clonedFromUsed = cloningFrom(used.getBatchCode(), blueDream);
+        clonedFromUsed.setId(88L);
+        when(entryRepo.findByActionAndStatusIn(eq(BatchAction.CLONING), any())).thenReturn(List.of(clonedFromUsed));
+
+        assertEquals(List.of(src), service.cloneSourceBatches(null));
+        // The entry that used it can still see its own choice while it's being edited.
+        assertEquals(List.of(used, src), service.cloneSourceBatches(88L));
+    }
+
+    private BatchRecordEntry cloningFrom(String source, Variety variety) {
+        BatchRecordEntry e = entry(BatchAction.CLONING);
+        e.setVariety(variety);
+        e.setSource(source);
+        e.setPlantCount(10);
+        return e;
     }
 
     // --- approval ---

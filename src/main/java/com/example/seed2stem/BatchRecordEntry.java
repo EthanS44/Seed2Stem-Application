@@ -60,14 +60,14 @@ public class BatchRecordEntry {
     /** Seeds received, clones cut, plants moved/harvested/processed, or whole plants destroyed. */
     private Integer plantCount;
 
-    /** Wet weight (harvest), dry flower weight, or weight destroyed — in kg. */
+    /** Wet weight (harvest), fan leaves and stems (debucking), dry flower weight, or weight destroyed — in kg. */
     private Double weightKg;
     private Double fanLeafKg;
     private Double stemKg;
     private Double trimKg;
     private Double flowerTrimmedKg;
 
-    /** Supplier/source (seeds) or mother plant/source batch (cloning). */
+    /** Supplier/source (seeds), or the code of the batch in veg the clones were cut from (cloning). */
     private String source;
     private String lotNumber;
 
@@ -160,7 +160,7 @@ public class BatchRecordEntry {
     /** The weight column of the batch record log, in kg (none for whole plants, which are counted). */
     public Double getLogWeightKg() {
         return switch (action) {
-            case DEBUCK_DESTEM -> sum(fanLeafKg, stemKg);
+            case DEBUCK_DESTEM -> sum(weightKg, sum(fanLeafKg, stemKg));
             case TRIMMING -> trimKg;
             case DESTRUCTION -> material != null && material.isCountedByPlants() ? null : weightKg;
             default -> weightKg;
@@ -184,7 +184,9 @@ public class BatchRecordEntry {
             case HARVEST -> harvestPart == null ? "Wet weight (whole plant)"
                     : harvestPart == HarvestPart.TOPS ? "Tops harvested, wet weight"
                     : "Bottoms harvested, wet weight — plants harvested";
-            case DEBUCK_DESTEM -> join(fanLeafKg != null ? "Fan leaves " + String.format(kg, fanLeafKg) : null,
+            // Older entries weighed fan leaves and stems separately.
+            case DEBUCK_DESTEM -> weightKg != null ? "Fan leaves and stems"
+                    : join(fanLeafKg != null ? "Fan leaves " + String.format(kg, fanLeafKg) : null,
                     stemKg != null ? "stems " + String.format(kg, stemKg) : null);
             case TRIMMING -> join("Trim (sugar leaves)",
                     flowerTrimmedKg != null ? "flower trimmed " + String.format(kg, flowerTrimmedKg) : null);

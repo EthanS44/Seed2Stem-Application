@@ -97,13 +97,14 @@
             <div class="card h-100"><div class="card-body py-2">
                 <small class="text-muted">Dry flower</small>
                 <h5 class="mb-0" th:text="${totals.hasDryWeight ? #numbers.formatDecimal(totals.dryKg, 1, 3) + ' kg' : '—'}">—</h5>
+                <small class="text-muted">From flower trimmed</small>
             </div></div>
         </div>
         <div class="col-6 col-md-4 col-lg-2">
             <div class="card h-100"><div class="card-body py-2">
                 <small class="text-muted">Material destroyed</small>
                 <h5 class="mb-0" th:text="${#numbers.formatDecimal(totals.wasteDestroyedKg, 1, 3) + ' kg'}">0</h5>
-                <small class="text-muted">Stems, leaves, trim</small>
+                <small class="text-muted">Fan leaves, stems, trim</small>
             </div></div>
         </div>
         <div class="col-6 col-md-4 col-lg-2">
@@ -123,12 +124,7 @@
         </div>
         <div class="col-6 col-md-4 col-lg-2">
             <div class="card h-100"><div class="card-body py-2">
-                <small class="text-muted">Fan leaves</small><h5 class="mb-0" th:text="${#numbers.formatDecimal(totals.fanLeafKg, 1, 3) + ' kg'}">0</h5>
-            </div></div>
-        </div>
-        <div class="col-6 col-md-4 col-lg-2">
-            <div class="card h-100"><div class="card-body py-2">
-                <small class="text-muted">Stems</small><h5 class="mb-0" th:text="${#numbers.formatDecimal(totals.stemKg, 1, 3) + ' kg'}">0</h5>
+                <small class="text-muted">Fan leaves &amp; stems</small><h5 class="mb-0" th:text="${#numbers.formatDecimal(totals.fanLeafAndStemKg, 1, 3) + ' kg'}">0</h5>
             </div></div>
         </div>
         <div class="col-6 col-md-4 col-lg-2">
@@ -136,15 +132,14 @@
                 <small class="text-muted">Trim</small><h5 class="mb-0" th:text="${#numbers.formatDecimal(totals.trimKg, 1, 3) + ' kg'}">0</h5>
             </div></div>
         </div>
-        <div class="col-12 col-lg-6">
+        <div class="col-12 col-md-8 col-lg-2">
             <div class="card h-100" th:classappend="${totals.lossKg != null} ? 'border-primary' : ''"><div class="card-body py-2">
-                <small class="text-muted">Drying and processing loss</small>
-                <h5 class="mb-0" th:if="${totals.lossKg != null}">
-                    <span th:text="${#numbers.formatDecimal(totals.lossKg, 1, 3) + ' kg'}">0</span>
-                    <small class="text-muted" th:if="${totals.lossPercent != null}" th:text="${'(' + totals.lossPercent + '% of wet)'}"></small>
-                </h5>
-                <div class="small text-muted" th:if="${totals.lossKg == null}">Calculated once the dried flower is weighed.</div>
-                <div class="small text-muted">Wet − (fan leaves + stems + trim + dry flower)</div>
+                <small class="text-muted">Drying &amp; processing loss</small>
+                <h5 class="mb-0" th:text="${totals.lossKg != null ? #numbers.formatDecimal(totals.lossKg, 1, 3) + ' kg' : '—'}">—</h5>
+                <small class="text-muted d-block" th:if="${totals.lossPercent != null}" th:text="${totals.lossPercent + '% of wet'}">47.5% of wet</small>
+                <small class="text-muted d-block" th:if="${totals.lossKg == null}">Once flower is trimmed</small>
+                <small class="text-muted d-block" style="font-size:.7rem"
+                       title="Wet weight − (fan leaves and stems + trim + flower trimmed)">Wet − (leaves &amp; stems + trim + dry)</small>
             </div></div>
         </div>
     </div>
@@ -160,10 +155,8 @@
             <div class="card h-100">
                 <div class="card-header bg-white"><h6 class="mb-0"><i class="bi bi-trash3 me-1"></i> Awaiting destruction</h6></div>
                 <ul class="list-group list-group-flush small">
-                    <li class="list-group-item d-flex justify-content-between">Stems
-                        <span th:text="${#numbers.formatDecimal(totals.onHandStemsKg, 1, 3) + ' kg'}">0</span></li>
-                    <li class="list-group-item d-flex justify-content-between">Fan leaves
-                        <span th:text="${#numbers.formatDecimal(totals.onHandFanLeafKg, 1, 3) + ' kg'}">0</span></li>
+                    <li class="list-group-item d-flex justify-content-between">Fan leaves and stems
+                        <span th:text="${#numbers.formatDecimal(totals.onHandFanLeafAndStemKg, 1, 3) + ' kg'}">0</span></li>
                     <li class="list-group-item d-flex justify-content-between">Sugar leaves / trim
                         <span th:text="${#numbers.formatDecimal(totals.onHandTrimKg, 1, 3) + ' kg'}">0</span></li>
                     <li class="list-group-item d-flex justify-content-between">Live plants

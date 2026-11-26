@@ -14,6 +14,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 /**
@@ -146,13 +148,11 @@ public class BatchRecordService {
                 o.put("room", room.name());
                 o.put("transferable", Math.max(0, t.getPlantsStarted() - t.getPlantsDestroyed() - t.getPlantsTransferred()));
                 o.put("vegTransferable", Math.max(0, t.getPlantsStarted() - t.getPlantsDestroyed() - t.getPlantsToVeg()));
-                o.put("onHandStems", t.getOnHandKg(DestructionMaterial.STEMS));
-                o.put("onHandFan", t.getOnHandKg(DestructionMaterial.FAN_LEAVES));
+                o.put("onHandFanStems", t.getOnHandKg(DestructionMaterial.FAN_LEAVES_AND_STEMS));
                 o.put("onHandTrim", t.getOnHandKg(DestructionMaterial.TRIM));
                 o.put("onHandDry", t.getOnHandKg(DestructionMaterial.DRY_FLOWER));
                 o.put("wetKg", t.getWetKg());
-                o.put("fanKg", t.getFanLeafKg());
-                o.put("stemKg", t.getStemKg());
+                o.put("fanStemKg", t.getFanLeafAndStemKg());
                 o.put("trimKg", t.getTrimKg());
                 o.put("dryKg", t.getDryKg());
                 options.add(o);
@@ -180,9 +180,20 @@ public class BatchRecordService {
         model.put("batchEntry", entry);
         model.put("rooms", Room.forAction(action));
         model.put("witnessOptions", witnessOptions(run != null ? run.getCompletedBy() : null));
+        List<Map<String, Object>> cloneSources = new ArrayList<>();
+        if (action == BatchAction.CLONING) {
+            for (Batch b : cloneSourceBatches(entry.getId())) {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put("code", b.getBatchCode());
+                o.put("label", b.getBatchCode() + " — " + b.getVariety().getName() + " (in " + b.getRoom().getDisplayName() + ")");
+                o.put("varietyId", b.getVariety().getId());
+                cloneSources.add(o);
+            }
+        }
+        model.put("cloneSources", cloneSources);
         model.put("varieties", varieties);
         model.put("filterWorkOptions", FilterWork.values());
-        model.put("materialOptions", DestructionMaterial.values());
+        model.put("materialOptions", DestructionMaterial.selectable());
         model.put("harvestParts", HarvestPart.values());
         model.put("batchEntryDate", entryDate);
         model.put("batchCodeDate", entryDate.format(CODE_DATE));
@@ -191,6 +202,38 @@ public class BatchRecordService {
         model.put("filterStatusByRoom", filters);
         model.put("newVarietyValue", NEW_VARIETY);
         return model;
+    }
+
+    /**
+     * Batches clones can be cut from: in veg right now and not already used as the
+     * source of another cloning task that's awaiting approval or approved. A rejected
+     * task frees its batch again. {@code ignoreEntryId} is the entry being edited.
+     */
+    public List<Batch> cloneSourceBatches(Long ignoreEntryId) {
+        Set<String> used = usedCloneSources(ignoreEntryId, EnumSet.of(BatchEntryStatus.PENDING, BatchEntryStatus.APPROVED));
+        return batchRepo.findAllByOrderByStartDateDescIdDesc().stream()
+                .filter(b -> !used.contains(b.getBatchCode()))
+                .filter(b -> totalsFor(b).isInVeg())
+                .toList();
+    }
+
+    private Set<String> usedCloneSources(Long ignoreEntryId, Set<BatchEntryStatus> statuses) {
+        return entryRepo.findByActionAndStatusIn(BatchAction.CLONING, statuses).stream()
+                .filter(x -> ignoreEntryId == null || !ignoreEntryId.equals(x.getId()))
+                .map(BatchRecordEntry::getSource)
+                .filter(s -> s != null)
+                .collect(Collectors.toSet());
+    }
+
+    /** The source batch must be in veg, not already cloned from, and the same variety as the clones. */
+    private void checkCloneSource(BatchRecordEntry e, Variety variety) {
+        require(e.getSource() != null, "Choose the source batch.");
+        Batch src = batchRepo.findByBatchCode(e.getSource()).orElse(null);
+        require(src != null && totalsFor(src).isInVeg(), "Batch " + e.getSource() + " isn't in veg, so clones can't be cut from it.");
+        require(!usedCloneSources(e.getId(), EnumSet.of(BatchEntryStatus.PENDING, BatchEntryStatus.APPROVED)).contains(e.getSource()),
+                "Batch " + e.getSource() + " has already been cloned from.");
+        require(variety != null && variety.getId().equals(src.getVariety().getId()),
+                "Clones must be the same variety as the source batch (" + src.getVariety().getName() + ").");
     }
 
     /**
@@ -332,7 +375,7 @@ public class BatchRecordService {
                 require(e.getLotNumber() != null, "Enter the lot number.");
             } else {
                 require(positive(e.getPlantCount()), "Enter the number of clones cut.");
-                require(e.getSource() != null, "Enter the mother plant or source batch.");
+                checkCloneSource(e, variety);
             }
             return;
         }
@@ -363,8 +406,7 @@ public class BatchRecordService {
                 require(positive(e.getWeightKg()), "Enter the wet weight in kg.");
             }
             case DEBUCK_DESTEM -> {
-                require(nonNegative(e.getFanLeafKg()), "Enter the fan leaf weight in kg (0 if none).");
-                require(nonNegative(e.getStemKg()), "Enter the stem weight in kg (0 if none).");
+                require(nonNegative(e.getWeightKg()), "Enter the weight of fan leaves and stems in kg (0 if none).");
             }
             case TRIMMING -> {
                 require(nonNegative(e.getTrimKg()), "Enter the trim weight in kg (0 if none).");
@@ -406,6 +448,10 @@ public class BatchRecordService {
             } else if (batch.getSource() != source) {
                 throw new BatchRecordException("Batch " + code + " already exists as a "
                         + batch.getSource().getDisplayName().toLowerCase() + " batch.");
+            }
+            if (e.getAction() == BatchAction.CLONING && e.getSource() != null
+                    && usedCloneSources(e.getId(), EnumSet.of(BatchEntryStatus.APPROVED)).contains(e.getSource())) {
+                throw new BatchRecordException("Batch " + e.getSource() + " has already been cloned from.");
             }
             e.setVariety(variety);
             e.setNewVarietyName(null);
@@ -477,7 +523,8 @@ public class BatchRecordService {
                     require(plants <= left, "Only " + Math.max(0, left) + " live plants are recorded in " + code + ".");
                 } else {
                     double left = approved.getOnHandKg(m) - pending.stream()
-                            .filter(p -> p.getAction() == BatchAction.DESTRUCTION && p.getMaterial() == m)
+                            .filter(p -> p.getAction() == BatchAction.DESTRUCTION && p.getMaterial() != null
+                                    && (p.getMaterial() == m || (m.isFanLeavesOrStems() && p.getMaterial().isFanLeavesOrStems())))
                             .mapToDouble(p -> p.getWeightKg() != null ? p.getWeightKg() : 0.0).sum();
                     require(e.getWeightKg() <= left + EPS, "Only " + String.format("%.3f", Math.max(0.0, left))
                             + " kg of " + m.getDisplayName().toLowerCase() + " is on hand for " + code + ".");

@@ -23,12 +23,13 @@ public class BatchTotals {
     private double wetKg;
     private double topsKg;
     private double bottomsKg;
-    private double fanLeafKg;
-    private double stemKg;
+    /** Fan leaves and stems from debucking: one weight now; older entries split them. */
+    private double fanLeafAndStemKg;
     private double trimKg;
     private double flowerTrimmedKg;
-    private double dryKg;
-    private boolean hasDryWeight;
+    /** Retired "Weigh dried flower" entries; only used for batches with no trimmed flower recorded. */
+    private double weighedDryKg;
+    private boolean hasWeighedDry;
     /** Weighed material destroyed (stems, fan leaves, trim, dry flower); whole plants are in {@link #plantsDestroyed}. */
     private double destroyedKg;
     private final Map<DestructionMaterial, Double> destroyedKgByMaterial = new EnumMap<>(DestructionMaterial.class);
@@ -76,16 +77,15 @@ public class BatchTotals {
                 firstHarvestDate = earliest(firstHarvestDate, e.getEntryDate());
             }
             case DEBUCK_DESTEM -> {
-                fanLeafKg += kg(e.getFanLeafKg());
-                stemKg += kg(e.getStemKg());
+                fanLeafAndStemKg += kg(e.getWeightKg()) + kg(e.getFanLeafKg()) + kg(e.getStemKg());
             }
             case TRIMMING -> {
                 trimKg += kg(e.getTrimKg());
                 flowerTrimmedKg += kg(e.getFlowerTrimmedKg());
             }
             case DRY_WEIGHT -> {
-                dryKg += kg(e.getWeightKg());
-                hasDryWeight = true;
+                weighedDryKg += kg(e.getWeightKg());
+                hasWeighedDry = true;
             }
             case DESTRUCTION -> {
                 // Whole plants are counted, not weighed; the rest is tracked by weight.
@@ -123,32 +123,39 @@ public class BatchTotals {
 
     public double getDestroyedKg(DestructionMaterial m) { return destroyedKgByMaterial.getOrDefault(m, 0.0); }
 
-    /** Stems, fan leaves and trim destroyed (everything weighed except dry flower). */
+    /** Fan leaves and stems destroyed, including older entries that destroyed them separately. */
+    public double getFanLeafAndStemDestroyedKg() {
+        return getDestroyedKg(DestructionMaterial.FAN_LEAVES_AND_STEMS)
+                + getDestroyedKg(DestructionMaterial.STEMS) + getDestroyedKg(DestructionMaterial.FAN_LEAVES);
+    }
+
+    /** Fan leaves, stems and trim destroyed (everything weighed except dry flower). */
     public double getWasteDestroyedKg() { return round3(destroyedKg - getDestroyedKg(DestructionMaterial.DRY_FLOWER)); }
 
     public double getDryFlowerDestroyedKg() { return round3(getDestroyedKg(DestructionMaterial.DRY_FLOWER)); }
 
     /** kg recorded but not yet destroyed, for the material types that are weighed beforehand. */
     public double getOnHandKg(DestructionMaterial m) {
+        // Fan leaves and stems are one pool, whichever of the three materials destroyed them.
+        if (m.isFanLeavesOrStems()) {
+            return Math.max(0.0, round3(fanLeafAndStemKg - getFanLeafAndStemDestroyedKg()));
+        }
         double recorded = switch (m) {
-            case STEMS -> stemKg;
-            case FAN_LEAVES -> fanLeafKg;
             case TRIM -> trimKg;
-            case DRY_FLOWER -> dryKg;
-            case WHOLE_PLANTS -> 0.0;
+            case DRY_FLOWER -> getDryKg();
+            default -> 0.0;
         };
         return Math.max(0.0, round3(recorded - getDestroyedKg(m)));
     }
 
-    public double getOnHandStemsKg() { return getOnHandKg(DestructionMaterial.STEMS); }
-    public double getOnHandFanLeafKg() { return getOnHandKg(DestructionMaterial.FAN_LEAVES); }
+    public double getOnHandFanLeafAndStemKg() { return getOnHandKg(DestructionMaterial.FAN_LEAVES_AND_STEMS); }
     public double getOnHandTrimKg() { return getOnHandKg(DestructionMaterial.TRIM); }
     public double getOnHandDryFlowerKg() { return getOnHandKg(DestructionMaterial.DRY_FLOWER); }
 
     /** Loss in kg once a dry weight exists, else null. */
     public Double getLossKg() {
-        if (!hasDryWeight) return null;
-        return round3(wetKg - (fanLeafKg + stemKg + trimKg + dryKg));
+        if (!isHasDryWeight()) return null;
+        return round3(wetKg - (fanLeafAndStemKg + trimKg + getDryKg()));
     }
 
     /** Loss as a percentage of wet weight, else null. */
@@ -174,20 +181,26 @@ public class BatchTotals {
     public double getBottomsKg() { return round3(bottomsKg); }
     public int getPlantsDestroyed() { return plantsDestroyed; }
     public double getWetKg() { return round3(wetKg); }
-    public double getFanLeafKg() { return round3(fanLeafKg); }
-    public double getStemKg() { return round3(stemKg); }
+    public double getFanLeafAndStemKg() { return round3(fanLeafAndStemKg); }
     public double getTrimKg() { return round3(trimKg); }
     public double getFlowerTrimmedKg() { return round3(flowerTrimmedKg); }
-    public double getDryKg() { return round3(dryKg); }
-    public boolean isHasDryWeight() { return hasDryWeight; }
+    /**
+     * Final dried flower weight: the flower trimmed in the Trimming task. Batches from before
+     * that change, with an old "Weigh dried flower" entry and no trimmed flower, use that.
+     */
+    public double getDryKg() { return round3(flowerTrimmedKg > 0 ? flowerTrimmedKg : weighedDryKg); }
+    public boolean isHasDryWeight() { return flowerTrimmedKg > 0 || hasWeighedDry; }
     public double getDestroyedKg() { return round3(destroyedKg); }
     public Map<Room, Integer> getTransferredByRoom() { return transferredByRoom; }
     public LocalDate getFirstTransferDate() { return firstTransferDate; }
     public LocalDate getFirstHarvestDate() { return firstHarvestDate; }
 
+    /** In veg right now: transferred to veg and not yet moved on to flowering or harvest. */
+    public boolean isInVeg() { return "Vegetative".equals(getStage()); }
+
     /** Derived growth stage, from the furthest step recorded. */
     public String getStage() {
-        if (hasDryWeight) return "Dried";
+        if (isHasDryWeight()) return "Dried";
         if (getPlantsAwaitingBottoms() > 0) return "Harvesting";
         if (plantsHarvested > 0) return "Harvested";
         if (plantsTransferred > 0) return "Flowering";

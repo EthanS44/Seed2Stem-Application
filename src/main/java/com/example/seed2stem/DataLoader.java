@@ -52,6 +52,7 @@ public class DataLoader implements CommandLineRunner {
 
         // After the count check above, so a brand-new database still gets the inspections.
         seedBatchTasks();
+        retireDryWeightTask();
     }
 
     /**
@@ -74,13 +75,24 @@ public class DataLoader implements CommandLineRunner {
         seedBatchTask(BatchAction.HARVEST, "Harvest",
                 "Harvest is done in two passes: tops first, then bottoms. Choose which, then log plants cut and the wet weight, before any leaves or stems come off. Plants count as harvested once their bottoms are in.");
         seedBatchTask(BatchAction.DEBUCK_DESTEM, "Debucking and Destemming",
-                "Log the weight of fan leaves and stems removed.");
+                "Log the weight of fan leaves and stems removed, weighed together.");
         seedBatchTask(BatchAction.TRIMMING, "Trimming",
-                "Log trim (sugar leaf) weight before it is declared waste, and the amount of flower trimmed.");
-        seedBatchTask(BatchAction.DRY_WEIGHT, "Weigh Dried Flower",
-                "Log the final dried flower weight. The app calculates drying and processing loss.");
+                "Log trim (sugar leaf) weight before it is declared waste, and the flower trimmed. Flower trimmed is the batch's final dried flower weight.");
         seedBatchTask(BatchAction.DESTRUCTION, "Destruction",
                 "Log material destroyed, with method and witness. You can't destroy more than was recorded.");
+    }
+
+    /**
+     * The "Weigh Dried Flower" task is retired: the final dried weight now comes from
+     * flower trimmed in the Trimming task. Archive it so it can't be started again; its
+     * past runs and batch record lines stay as they are.
+     */
+    private void retireDryWeightTask() {
+        for (Task t : taskRepo.findByBatchActionAndDeletedFalse(BatchAction.DRY_WEIGHT)) {
+            t.setDeleted(true);
+            taskRepo.save(t);
+            log.info("Archived retired task: {}", t.getTitle());
+        }
     }
 
     private void seedBatchTask(BatchAction action, String title, String description) {

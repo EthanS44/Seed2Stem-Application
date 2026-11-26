@@ -97,18 +97,24 @@ public class BatchRecordExportService {
             fillKg(sheet, ROW_HARVEST_WEIGHT, harvests, t.getWetKg(), t.getTopsKg() > 0 || t.getBottomsKg() > 0
                     ? String.format("Tops %.3f kg, bottoms %.3f kg", t.getTopsKg(), t.getBottomsKg()) : null);
 
-            List<BatchRecordEntry> dry = of(approved, e -> e.getAction() == BatchAction.DRY_WEIGHT);
-            fillKg(sheet, ROW_DRY_WEIGHT, dry, t.getDryKg(), t.getDryFlowerDestroyedKg() > 0
-                    ? String.format("%.3f kg of dry flower later destroyed", t.getDryFlowerDestroyedKg()) : null);
-
+            // The final dried weight is the flower trimmed (older batches: the retired weigh-in).
             List<BatchRecordEntry> trims = of(approved, e -> e.getAction() == BatchAction.TRIMMING);
+            List<BatchRecordEntry> dry = t.getFlowerTrimmedKg() > 0 ? trims
+                    : of(approved, e -> e.getAction() == BatchAction.DRY_WEIGHT);
+            String dryNote = t.getFlowerTrimmedKg() > 0 ? "From flower trimmed" : null;
+            if (t.getDryFlowerDestroyedKg() > 0) {
+                String destroyed = String.format("%.3f kg of dry flower later destroyed", t.getDryFlowerDestroyedKg());
+                dryNote = dryNote == null ? destroyed : dryNote + "; " + destroyed;
+            }
+            fillKg(sheet, ROW_DRY_WEIGHT, dry, t.getDryKg(), dryNote);
+
             fillKg(sheet, ROW_FLOWER_WEIGHT, trims, t.getFlowerTrimmedKg(), "Flower trimmed");
 
             List<BatchRecordEntry> trimAll = of(approved, e -> e.getAction() == BatchAction.TRIMMING
                     || e.getAction() == BatchAction.DEBUCK_DESTEM);
-            double trimKg = BatchTotals.round3(t.getFanLeafKg() + t.getStemKg() + t.getTrimKg());
+            double trimKg = BatchTotals.round3(t.getFanLeafAndStemKg() + t.getTrimKg());
             fillKg(sheet, ROW_TRIM, trimAll, trimKg, trimKg > 0
-                    ? String.format("Fan leaves %.3f, stems %.3f, sugar leaves %.3f kg", t.getFanLeafKg(), t.getStemKg(), t.getTrimKg())
+                    ? String.format("Fan leaves and stems %.3f, sugar leaves %.3f kg", t.getFanLeafAndStemKg(), t.getTrimKg())
                     : null);
 
             // Row 17 is labelled "Veg. Destroyed" in the template; used here for destroyed material by mass.
@@ -163,7 +169,7 @@ public class BatchRecordExportService {
         if (notes != null) set(sheet, row, COL_NOTES, notes);
     }
 
-    /** "Stems 1.200 kg (compost)" or "Whole plants 5 plants (compost)". */
+    /** "Fan leaves and stems 1.200 kg (compost)" or "Whole plants 5 plants (compost)". */
     private static String destroyedNote(BatchRecordEntry e) {
         String amount = e.getMaterial().isCountedByPlants()
                 ? e.getPlantCount() + (e.getPlantCount() != null && e.getPlantCount() == 1 ? " plant" : " plants")

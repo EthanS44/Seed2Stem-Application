@@ -419,7 +419,10 @@ public class DeveloperController {
     /** Model for the builder page; {@code task} is null when creating. */
     private void addBuilderModel(Model model, Task task, String error) {
         model.addAttribute("responseTypes", ChecklistResponseType.selectableForBuilder());
-        model.addAttribute("batchActions", BatchAction.values());
+        // Retired actions aren't offered, unless the task being edited still has one.
+        List<BatchAction> actions = new java.util.ArrayList<>(BatchAction.selectable());
+        if (task != null && task.getBatchAction().isRetired()) actions.add(task.getBatchAction());
+        model.addAttribute("batchActions", actions);
         model.addAttribute("task", task);
         List<Map<String, String>> items = new java.util.ArrayList<>();
         if (task != null && task.getChecklist() != null) {
