@@ -29,7 +29,6 @@ public class BatchRecordService {
     static final String NEW_VARIETY = "__new";
     private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.ofPattern("yyMMdd");
     private static final Pattern VARIETY_CODE = Pattern.compile("^[A-Z]{2,3}$");
-    private static final int MIN_MERV = 8;
     private static final double EPS = 0.0005;
 
     private final BatchRepository batchRepo;
@@ -84,6 +83,8 @@ public class BatchRecordService {
         List<BatchRecordEntry> log = new ArrayList<>(entryRepo.findByBatchAndStatusInOrderByEntryDateAscRecordedAtAscIdAsc(
                 batch, EnumSet.of(BatchEntryStatus.APPROVED, BatchEntryStatus.PENDING)));
         log.addAll(entryRepo.findByProposedBatchCodeAndBatchIsNullAndStatus(batch.getBatchCode(), BatchEntryStatus.PENDING));
+        // Filter changes aren't tracked any more; older filter-change lines are left out.
+        log.removeIf(e -> e.getAction() == BatchAction.FILTER_CHANGE);
         log.sort(Comparator.comparing(BatchRecordEntry::getEntryDate)
                 .thenComparing(BatchRecordEntry::getRecordedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(BatchRecordEntry::getId));
@@ -104,22 +105,6 @@ public class BatchRecordService {
             }
         }
         return byCode;
-    }
-
-    public FilterStatus filterStatus(Room room) {
-        LocalDate last = entryRepo.findByActionAndRoomAndStatusOrderByEntryDateDescRecordedAtDesc(
-                        BatchAction.FILTER_CHANGE, room, BatchEntryStatus.APPROVED)
-                .stream().findFirst().map(BatchRecordEntry::getEntryDate).orElse(null);
-        return new FilterStatus(room, last, LocalDate.now());
-    }
-
-    public Map<Room, FilterStatus> filterStatuses() {
-        Map<Room, FilterStatus> map = new LinkedHashMap<>();
-        // Filter changes are tracked for flowering rooms only (not the veg room).
-        for (Room room : Room.values()) {
-            if (room.isFlowering()) map.put(room, filterStatus(room));
-        }
-        return map;
     }
 
     // ------------------------------------------------------------- task form
@@ -164,13 +149,6 @@ public class BatchRecordService {
         List<Variety> varieties = varietyRepo.findAllByOrderByNameAsc();
         for (Variety v : varieties) varietyCodes.put(String.valueOf(v.getId()), v.getCode());
 
-        Map<String, Map<String, Object>> filters = new LinkedHashMap<>();
-        for (FilterStatus fs : filterStatuses().values()) {
-            Map<String, Object> f = new LinkedHashMap<>();
-            f.put("summary", fs.getSummary());
-            f.put("state", fs.getState());
-            filters.put(fs.getRoom().name(), f);
-        }
 
         BatchRecordEntry entry = run != null ? entryRepo.findByRun(run).orElse(null) : null;
         if (entry == null) entry = new BatchRecordEntry();
@@ -192,14 +170,12 @@ public class BatchRecordService {
         }
         model.put("cloneSources", cloneSources);
         model.put("varieties", varieties);
-        model.put("filterWorkOptions", FilterWork.values());
         model.put("materialOptions", DestructionMaterial.selectable());
         model.put("harvestParts", HarvestPart.values());
         model.put("batchEntryDate", entryDate);
         model.put("batchCodeDate", entryDate.format(CODE_DATE));
         model.put("batchesByRoom", batchesByRoom);
         model.put("varietyCodes", varietyCodes);
-        model.put("filterStatusByRoom", filters);
         model.put("newVarietyValue", NEW_VARIETY);
         return model;
     }
@@ -297,9 +273,6 @@ public class BatchRecordService {
         e.setFlowerTrimmedKg(parseKg(params.getFirst("br_flowerTrimmedKg")));
         e.setSource(text(params.getFirst("br_source")));
         e.setLotNumber(text(params.getFirst("br_lotNumber")));
-        e.setFilterWork(parseEnum(FilterWork.class, params.getFirst("br_filterWork")));
-        e.setFilterCount(parseInt(params.getFirst("br_filterCount")));
-        e.setFilterRating(parseInt(params.getFirst("br_filterRating")));
         e.setHarvestPart(parseEnum(HarvestPart.class, params.getFirst("br_harvestPart")));
         e.setMaterial(parseEnum(DestructionMaterial.class, params.getFirst("br_material")));
         e.setDestructionMethod(text(params.getFirst("br_destructionMethod")));
@@ -396,12 +369,6 @@ public class BatchRecordService {
                 require(Room.forAction(action).contains(e.getRoom()),
                         e.getRoom().getDisplayName() + " isn't a " + (action == BatchAction.TRANSFER_TO_VEG ? "veg" : "flowering") + " room option.");
                 require(positive(e.getPlantCount()), "Enter the number of plants moved.");
-            }
-            case FILTER_CHANGE -> {
-                require(e.getFilterWork() != null, "Choose whether the filters were cleaned or changed.");
-                require(positive(e.getFilterCount()), "Enter the number of filters.");
-                require(e.getFilterRating() != null && e.getFilterRating() >= MIN_MERV,
-                        "Filter rating must be MERV " + MIN_MERV + " or higher.");
             }
             case HARVEST -> {
                 require(e.getHarvestPart() != null, "Choose whether you're harvesting the tops or the bottoms.");

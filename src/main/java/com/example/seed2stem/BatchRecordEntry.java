@@ -71,12 +71,6 @@ public class BatchRecordEntry {
     private String source;
     private String lotNumber;
 
-    @Enumerated(EnumType.STRING)
-    @Column(columnDefinition = "varchar(30)")
-    private FilterWork filterWork;
-    private Integer filterCount;
-    private Integer filterRating;
-
     /** Harvest only: tops (first pass) or bottoms (second pass). Null on harvests logged before the split. */
     @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "varchar(20)")
@@ -133,12 +127,6 @@ public class BatchRecordEntry {
     public void setSource(String source) { this.source = source; }
     public String getLotNumber() { return lotNumber; }
     public void setLotNumber(String lotNumber) { this.lotNumber = lotNumber; }
-    public FilterWork getFilterWork() { return filterWork; }
-    public void setFilterWork(FilterWork filterWork) { this.filterWork = filterWork; }
-    public Integer getFilterCount() { return filterCount; }
-    public void setFilterCount(Integer filterCount) { this.filterCount = filterCount; }
-    public Integer getFilterRating() { return filterRating; }
-    public void setFilterRating(Integer filterRating) { this.filterRating = filterRating; }
     public HarvestPart getHarvestPart() { return harvestPart; }
     public void setHarvestPart(HarvestPart harvestPart) { this.harvestPart = harvestPart; }
     public DestructionMaterial getMaterial() { return material; }
@@ -178,9 +166,6 @@ public class BatchRecordEntry {
                     + " for veg";
             case TRANSFER_TO_FLOWER -> plantCount + " plants transferred to " + (room != null ? room.getDisplayName() : "?")
                     + " for flowering";
-            case FILTER_CHANGE -> join(filterWork != null ? "Filters " + filterWork.getDisplayName().toLowerCase() : null,
-                    filterCount != null ? filterCount + " filters" : null,
-                    filterRating != null ? "MERV " + filterRating : null, notes);
             case HARVEST -> harvestPart == null ? "Wet weight (whole plant)"
                     : harvestPart == HarvestPart.TOPS ? "Tops harvested, wet weight"
                     : "Bottoms harvested, wet weight — plants harvested";

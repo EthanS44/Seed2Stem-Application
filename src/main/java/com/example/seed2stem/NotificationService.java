@@ -31,7 +31,6 @@ public class NotificationService {
     private final ChecklistRunRepository runRepo;
     private final ChecklistRunService runService;
     private final TimeEntryService timeEntryService;
-    private final BatchRecordService batchRecordService;
     private final PayrollService payrollService;
     private final RegistrationRequestRepository registrationRequestRepo;
     private final PasswordResetRequestRepository passwordResetRequestRepo;
@@ -40,7 +39,6 @@ public class NotificationService {
     public NotificationService(ChecklistRunRepository runRepo,
                                ChecklistRunService runService,
                                TimeEntryService timeEntryService,
-                               BatchRecordService batchRecordService,
                                PayrollService payrollService,
                                RegistrationRequestRepository registrationRequestRepo,
                                PasswordResetRequestRepository passwordResetRequestRepo,
@@ -48,7 +46,6 @@ public class NotificationService {
         this.runRepo = runRepo;
         this.runService = runService;
         this.timeEntryService = timeEntryService;
-        this.batchRecordService = batchRecordService;
         this.payrollService = payrollService;
         this.registrationRequestRepo = registrationRequestRepo;
         this.passwordResetRequestRepo = passwordResetRequestRepo;
@@ -66,7 +63,6 @@ public class NotificationService {
         if (type == AccountType.MANAGER || type == AccountType.DEVELOPER) {
             addApprovals(now, out);
             addPayroll(now, out);
-            addFilters(out);
         }
         if (type == AccountType.DEVELOPER) {
             addAdminQueue(out);
@@ -126,16 +122,6 @@ public class NotificationService {
                 plural(flagged, "shift needs", "shifts need") + " checking before payroll",
                 "Missing clock-outs, auto clock-outs or very long shifts this week.",
                 "/payroll#to-check", "Payroll"));
-    }
-
-    private void addFilters(List<Notification> out) {
-        for (FilterStatus f : batchRecordService.filterStatuses().values()) {
-            boolean overdue = "OVERDUE".equals(f.getState());
-            if (!overdue && !"DUE".equals(f.getState())) continue;
-            out.add(new Notification(overdue ? Notification.Level.DANGER : Notification.Level.WARN, "bi-wind",
-                    "Room " + f.getRoom().getDisplayName() + " filters are " + (overdue ? "overdue" : "due"),
-                    f.getSummary(), "/batch-records", "Batch Records"));
-        }
     }
 
     private void addAdminQueue(List<Notification> out) {

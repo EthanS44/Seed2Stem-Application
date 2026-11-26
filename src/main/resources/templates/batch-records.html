@@ -14,19 +14,6 @@
         </div>
     </div>
 
-    <!-- Filter status per flowering room -->
-    <div class="row g-2 g-md-3 mb-3">
-        <div class="col-6 col-lg-3" th:each="fs : ${filterStatuses}">
-            <div class="s2s-stat" th:classappend="${fs.state == 'OVERDUE'} ? 'alert' : (${fs.state == 'DUE'} ? 'attn' : '')">
-                <span class="chip"><i class="bi bi-wind"></i></span>
-                <span class="min-w-0">
-                    <span class="d-block fw-semibold" th:text="${fs.room.getDisplayName() + ' filters'}">B1 filters</span>
-                    <span class="lbl d-block" th:text="${fs.summary}">Last changed 3 days ago</span>
-                </span>
-            </div>
-        </div>
-    </div>
-
     <!-- New batches waiting for a manager -->
     <div th:if="${!pendingNewBatches.isEmpty()}" class="s2s-panel mb-3">
         <div class="panel-head">

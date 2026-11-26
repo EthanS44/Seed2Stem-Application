@@ -116,33 +116,6 @@
                 </div>
             </th:block>
 
-            <!-- FILTER CHANGE -->
-            <th:block th:if="${act == 'FILTER_CHANGE'}">
-                <div class="col-12">
-                    <div class="alert py-2 mb-0" id="filterStatus">Choose a room to see its last filter change.</div>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold" for="br_filterWork">Filters were</label>
-                    <select class="form-select" id="br_filterWork" name="br_filterWork" required>
-                        <option value="">Choose…</option>
-                        <option th:each="fw : ${filterWorkOptions}" th:value="${fw.name()}" th:text="${fw.getDisplayName()}"
-                                th:selected="${batchEntry.filterWork != null and batchEntry.filterWork.name() == fw.name()}">Changed</option>
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold" for="br_filterCount">Number of filters</label>
-                    <input type="number" class="form-control" id="br_filterCount" name="br_filterCount" min="1" step="1" required th:value="${batchEntry.filterCount}">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label fw-semibold" for="br_filterRating">Filter rating (MERV)</label>
-                    <input type="number" class="form-control" id="br_filterRating" name="br_filterRating" min="8" step="1" required th:value="${batchEntry.filterRating}">
-                </div>
-                <div class="col-12">
-                    <label class="form-label fw-semibold" for="br_notes">Notes <span class="text-muted fw-normal">(optional)</span></label>
-                    <textarea class="form-control" id="br_notes" name="br_notes" rows="2" th:text="${batchEntry.notes}"></textarea>
-                </div>
-            </th:block>
-
             <!-- HARVEST -->
             <th:block th:if="${act == 'HARVEST'}">
                 <div class="col-12">
@@ -248,7 +221,6 @@
         const ACTION = /*[[${act}]]*/ 'NONE';
         const BATCHES = /*[[${batchesByRoom}]]*/ {};
         const VARIETY_CODES = /*[[${varietyCodes}]]*/ {};
-        const FILTERS = /*[[${filterStatusByRoom}]]*/ {};
         const CODE_DATE = /*[[${batchCodeDate}]]*/ '';
         const NEW_VARIETY = /*[[${newVarietyValue}]]*/ '__new';
 
@@ -322,14 +294,6 @@
                 ? 'On hand for ' + b.code + ': fan leaves and stems ' + kg(b.onHandFanStems) + ' kg · trim ' + kg(b.onHandTrim) + ' kg · dry flower ' + kg(b.onHandDry) + ' kg · live plants ' + b.livePlants
                 : 'Choose a batch to see material on hand.';
             updateLoss();
-        }
-
-        function updateFilter() {
-            const box = document.getElementById('filterStatus');
-            if (!box) return;
-            const f = room.value ? FILTERS[room.value] : null;
-            box.className = 'alert py-2 mb-0 ' + (!f ? 'alert-light border' : f.state === 'OVERDUE' ? 'alert-danger' : f.state === 'DUE' ? 'alert-warning' : 'alert-success');
-            box.textContent = f ? f.summary : 'Choose a room to see its last filter change.';
         }
 
         function updateLoss() {
@@ -419,7 +383,7 @@
             if (v) { varietySel.value = v; updateVariety(); }
         });
 
-        room.addEventListener('change', () => { fillBatches(); updateVariety(); updateFilter(); });
+        room.addEventListener('change', () => { fillBatches(); updateVariety(); });
         if (batchSel) batchSel.addEventListener('change', updateBatchInfo);
         if (varietySel) {
             varietySel.addEventListener('change', updateVariety);
@@ -432,7 +396,7 @@
         const mat = document.getElementById('br_material');
         if (mat) mat.addEventListener('change', updateMaterial);
 
-        fillBatches(); updateVariety(); updateFilter(); updateMaterial();
+        fillBatches(); updateVariety(); updateMaterial();
     })();
     </script>
 </div>

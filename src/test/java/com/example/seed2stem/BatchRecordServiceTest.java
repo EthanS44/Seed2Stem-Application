@@ -280,16 +280,6 @@ class BatchRecordServiceTest {
         assertEquals("3 whole plants destroyed, by Compost", e.getDetails());
     }
 
-    // --- filter status ---
-
-    @Test
-    void filterStatus_dueAfterSevenDays_overdueAfterFourteen() {
-        LocalDate today = LocalDate.of(2026, 10, 20);
-        assertEquals("OK", new FilterStatus(Room.B1, today.minusDays(7), today).getState());
-        assertEquals("DUE", new FilterStatus(Room.B1, today.minusDays(8), today).getState());
-        assertEquals("OVERDUE", new FilterStatus(Room.B1, today.minusDays(15), today).getState());
-        assertEquals("NONE", new FilterStatus(Room.B1, null, today).getState());
-    }
 
     // --- draft parsing ---
 
@@ -364,20 +354,6 @@ class BatchRecordServiceTest {
 
         BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
         assertTrue(ex.getMessage().contains("already used by Blue Dream"));
-    }
-
-    @Test
-    void submit_filterBelowMerv8_isRejected() {
-        BatchRecordEntry e = entry(BatchAction.FILTER_CHANGE);
-        e.setBatch(batch(BatchSource.CLONES));
-        e.setFilterWork(FilterWork.CHANGED);
-        e.setFilterCount(4);
-        e.setFilterRating(7);
-        when(runRepo.findById(10L)).thenReturn(Optional.of(run));
-        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
-
-        BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
-        assertTrue(ex.getMessage().contains("MERV 8"));
     }
 
     @Test

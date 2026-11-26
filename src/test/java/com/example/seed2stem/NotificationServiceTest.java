@@ -10,7 +10,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,7 +22,6 @@ class NotificationServiceTest {
     @Mock private ChecklistRunRepository runRepo;
     @Mock private ChecklistRunService runService;
     @Mock private TimeEntryService timeEntryService;
-    @Mock private BatchRecordService batchRecordService;
     @Mock private PayrollService payrollService;
     @Mock private RegistrationRequestRepository registrationRequestRepo;
     @Mock private PasswordResetRequestRepository passwordResetRequestRepo;
@@ -67,11 +65,11 @@ class NotificationServiceTest {
         assertEquals(Notification.Level.WARN, alerts.get(1).getLevel());
         assertTrue(alerts.get(1).getTitle().startsWith("You're still clocked in from"));
         assertEquals(Notification.Level.OK, alerts.get(2).getLevel());
-        verifyNoInteractions(payrollService, runService, batchRecordService);
+        verifyNoInteractions(payrollService, runService);
     }
 
     @Test
-    void manager_seesApprovalsPayrollAndFilters() {
+    void manager_seesApprovalsAndPayroll() {
         ChecklistRun waiting = new ChecklistRun();
         waiting.setEndTime(LocalDateTime.now().minusDays(2));
         when(runService.getPendingChecklists()).thenReturn(List.of(waiting));
@@ -80,13 +78,10 @@ class NotificationServiceTest {
         PayrollReport report = mock(PayrollReport.class);
         when(report.getFlaggedCount()).thenReturn(2L);
         when(payrollService.build(eq(week), any())).thenReturn(report);
-        when(batchRecordService.filterStatuses()).thenReturn(Map.of(Room.B1,
-                new FilterStatus(Room.B1, LocalDate.now().minusDays(20), LocalDate.now())));
 
         List<Notification> alerts = service.forUser(manager);
 
-        assertEquals(List.of("Room B1 filters are overdue", "1 task is waiting for approval",
-                        "2 shifts need checking before payroll"),
+        assertEquals(List.of("1 task is waiting for approval", "2 shifts need checking before payroll"),
                 alerts.stream().map(Notification::getTitle).toList());
         verifyNoInteractions(registrationRequestRepo, ticketRepo);
     }
@@ -100,7 +95,6 @@ class NotificationServiceTest {
         when(payrollService.resolvePeriod(eq("week"), any(), any(), any())).thenReturn(week);
         PayrollReport report = mock(PayrollReport.class);
         when(payrollService.build(eq(week), any())).thenReturn(report);
-        when(batchRecordService.filterStatuses()).thenReturn(Map.of());
         when(registrationRequestRepo.findByStatus(RegistrationStatus.PENDING)).thenReturn(List.of(new RegistrationRequest()));
         when(passwordResetRequestRepo.countByStatus(PasswordResetStatus.PENDING)).thenReturn(0L);
         when(ticketRepo.countByStatus(TicketStatus.OPEN)).thenReturn(3L);

@@ -25,7 +25,7 @@
     </div>
 
     <div class="row g-3 mb-3">
-        <div class="col-md-6">
+        <div class="col-12">
             <div class="alert alert-light border mb-0 py-2 small h-100">
                 <i class="bi bi-calendar-event me-1"></i>
                 <span th:if="${totals.firstTransferDate == null}">
@@ -40,19 +40,6 @@
                     (12 h on / 12 h off). Harvest expected around
                     <strong th:text="${#temporals.format(expectedHarvest, 'MMM d, yyyy')}">Jan 27</strong>.
                 </span>
-            </div>
-        </div>
-        <div class="col-md-6" th:if="${batch.room.isFlowering()}">
-            <div class="alert mb-0 py-2 small h-100"
-                 th:classappend="${filterStatus.state == 'OVERDUE'} ? 'alert-danger' : (${filterStatus.state == 'DUE'} ? 'alert-warning' : (${filterStatus.state == 'OK'} ? 'alert-success' : 'alert-light border'))">
-                <i class="bi bi-wind me-1"></i>
-                <span th:text="${batch.room.getDisplayName() + ' filters: ' + filterStatus.summary}">B1 filters</span>
-            </div>
-        </div>
-        <div class="col-md-6" th:unless="${batch.room.isFlowering()}">
-            <div class="alert alert-light border mb-0 py-2 small h-100">
-                <i class="bi bi-wind me-1"></i>
-                <span th:text="${batch.room.getDisplayName() + ' is the veg room. Filter changes are tracked for flowering rooms only.'}">B3 is the veg room</span>
             </div>
         </div>
     </div>

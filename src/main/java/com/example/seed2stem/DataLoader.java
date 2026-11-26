@@ -52,7 +52,7 @@ public class DataLoader implements CommandLineRunner {
 
         // After the count check above, so a brand-new database still gets the inspections.
         seedBatchTasks();
-        retireDryWeightTask();
+        archiveRetiredTasks();
     }
 
     /**
@@ -70,8 +70,6 @@ public class DataLoader implements CommandLineRunner {
                 "Log plants moved into a veg room (B3). Veg comes before flowering but doesn't always happen. The batch moves to the room you choose once a manager approves.");
         seedBatchTask(BatchAction.TRANSFER_TO_FLOWER, "Transfer to Flower",
                 "Log plants moved into a flowering room. Flowering starts here: lights 12 h on, 12 h off, nutrient cycle changes, about 3 months to harvest.");
-        seedBatchTask(BatchAction.FILTER_CHANGE, "Clean and Change Filters",
-                "Log filters cleaned or changed (MERV 8 minimum). Flowering rooms are due after 7 days and overdue after 14.");
         seedBatchTask(BatchAction.HARVEST, "Harvest",
                 "Harvest is done in two passes: tops first, then bottoms. Choose which, then log plants cut and the wet weight, before any leaves or stems come off. Plants count as harvested once their bottoms are in.");
         seedBatchTask(BatchAction.DEBUCK_DESTEM, "Debucking and Destemming",
@@ -83,15 +81,18 @@ public class DataLoader implements CommandLineRunner {
     }
 
     /**
-     * The "Weigh Dried Flower" task is retired: the final dried weight now comes from
-     * flower trimmed in the Trimming task. Archive it so it can't be started again; its
-     * past runs and batch record lines stay as they are.
+     * Tasks whose batch action is retired (Weigh Dried Flower: the dried weight now comes
+     * from flower trimmed; Clean and Change Filters: filter changes aren't tracked) are
+     * archived so they can't be started again. Their past runs and records stay as they are.
      */
-    private void retireDryWeightTask() {
-        for (Task t : taskRepo.findByBatchActionAndDeletedFalse(BatchAction.DRY_WEIGHT)) {
-            t.setDeleted(true);
-            taskRepo.save(t);
-            log.info("Archived retired task: {}", t.getTitle());
+    private void archiveRetiredTasks() {
+        for (BatchAction action : BatchAction.values()) {
+            if (!action.isRetired()) continue;
+            for (Task t : taskRepo.findByBatchActionAndDeletedFalse(action)) {
+                t.setDeleted(true);
+                taskRepo.save(t);
+                log.info("Archived retired task: {}", t.getTitle());
+            }
         }
     }
 

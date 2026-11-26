@@ -4,9 +4,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Fixed list of grow rooms. B1 and B2 are flowering rooms, so the filter-change
- * due/overdue flags apply to them. B3 is the veg room and is only offered on the
- * Transfer to Veg and Destruction tasks. Adding a room is a code change by design.
+ * Fixed list of grow rooms. B1 and B2 are flowering rooms; B3 is the veg room and is
+ * only offered on the Transfer to Veg and Destruction tasks. Adding a room is a code
+ * change by design.
  */
 public enum Room {
     B1("B1", true),

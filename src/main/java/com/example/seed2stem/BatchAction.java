@@ -15,8 +15,9 @@ public enum BatchAction {
             "Asks for the batch, the veg room and plants moved. The batch moves to that room on approval. Veg comes before flowering but is optional."),
     TRANSFER_TO_FLOWER("Transfer to flower",
             "Asks for the batch, the flowering room and plants moved. The batch moves to that room on approval. Records \"X plants transferred to B1 for flowering\"."),
-    FILTER_CHANGE("Clean and change filters",
-            "Asks for filters cleaned or changed, number of filters, MERV rating (8 minimum) and notes. Shows days since the room's last change; due after 7 days, overdue after 14."),
+    /** Retired: filter changes are no longer tracked. Kept so old records load. */
+    FILTER_CHANGE("Clean and change filters (retired)",
+            "No longer used: filter changes aren't tracked."),
     HARVEST("Harvest",
             "Asks whether the tops or the bottoms are being harvested, plants cut and wet weight (kg). Tops come first; plants count as harvested once their bottoms are in."),
     DEBUCK_DESTEM("Debucking and destemming",
@@ -47,7 +48,7 @@ public enum BatchAction {
 
     /** No longer offered for new tasks; old records still use it. */
     public boolean isRetired() {
-        return this == DRY_WEIGHT;
+        return this == DRY_WEIGHT || this == FILTER_CHANGE;
     }
 
     /** Actions a standard task can be given in the task builder. */

@@ -44,7 +44,6 @@ public class BatchRecordController {
         }
         model.addAttribute("rows", rows);
         model.addAttribute("pendingNewBatches", batchRecordService.pendingNewBatches());
-        model.addAttribute("filterStatuses", batchRecordService.filterStatuses().values());
         return "batch-records";
     }
 
@@ -60,7 +59,6 @@ public class BatchRecordController {
         model.addAttribute("batch", batch);
         model.addAttribute("totals", totals);
         model.addAttribute("log", batchRecordService.logFor(batch));
-        model.addAttribute("filterStatus", batchRecordService.filterStatus(batch.getRoom()));
         model.addAttribute("expectedTransfer", batch.getStartDate().plusDays(VEG_DAYS));
         model.addAttribute("expectedHarvest", totals.getFirstTransferDate() != null
                 ? totals.getFirstTransferDate().plusDays(FLOWER_DAYS) : null);
