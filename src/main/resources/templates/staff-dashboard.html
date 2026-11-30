@@ -7,7 +7,7 @@
 <nav th:replace="~{fragments/layout :: sidebar}"></nav>
 
 <!-- Manager and developer dashboard: what needs attention right now. -->
-<main class="s2s-content">
+<main class="s2s-content dash-page">
     <div class="page-head">
         <div>
             <h4 th:text="${greeting}">Good morning</h4>
@@ -18,74 +18,77 @@
         </a>
     </div>
 
-    <!-- Desktop: a main column (tiles, then the main work) beside a narrower one with
-         Alerts on top. Phones: one column in --o order: tiles, Alerts, then the rest. -->
-    <div class="dash-layout">
+    <!-- Desktop: the whole dashboard fits one screen; long lists scroll inside their panel.
+         Phones: one column in --o order: Alerts, then the rest. -->
+    <div class="row g-2 g-md-3 mb-3 dash-stats">
+        <div class="col-4">
+            <a href="#approvals" class="s2s-stat" th:classappend="${pendingCount > 0} ? 'attn'">
+                <span class="chip"><i class="bi bi-clipboard-check"></i></span>
+                <span><span class="num d-block" th:text="${pendingCount}">0</span><span class="lbl">Needs approval</span></span>
+            </a>
+        </div>
+        <div class="col-4">
+            <a th:href="@{/dashboard/task-dashboard}" class="s2s-stat info">
+                <span class="chip"><i class="bi bi-play-circle"></i></span>
+                <span><span class="num d-block" th:text="${allActiveTaskCount}">0</span><span class="lbl">In progress</span></span>
+            </a>
+        </div>
+        <div class="col-4">
+            <a th:href="@{/technicians}" class="s2s-stat">
+                <span class="chip"><i class="bi bi-person-check"></i></span>
+                <span><span class="num d-block" th:text="${clockedInCount}">0</span><span class="lbl">On the clock</span></span>
+            </a>
+        </div>
+    </div>
+
+    <div class="dash-layout dash-staff">
         <div class="dash-main">
-            <div class="dash-item" style="--o:1">
-                <div class="row g-2 g-md-3 mb-3 dash-stats">
-                    <div class="col-4">
-                        <a href="#approvals" class="s2s-stat" th:classappend="${pendingCount > 0} ? 'attn'">
-                            <span class="chip"><i class="bi bi-clipboard-check"></i></span>
-                            <span><span class="num d-block" th:text="${pendingCount}">0</span><span class="lbl">Needs approval</span></span>
-                        </a>
-                    </div>
-                    <div class="col-4">
-                        <a th:href="@{/dashboard/task-dashboard}" class="s2s-stat info">
-                            <span class="chip"><i class="bi bi-play-circle"></i></span>
-                            <span><span class="num d-block" th:text="${allActiveTaskCount}">0</span><span class="lbl">In progress</span></span>
-                        </a>
-                    </div>
-                    <div class="col-4">
-                        <a th:href="@{/technicians}" class="s2s-stat">
-                            <span class="chip"><i class="bi bi-person-check"></i></span>
-                            <span><span class="num d-block" th:text="${clockedInCount}">0</span><span class="lbl">On the clock</span></span>
-                        </a>
-                    </div>
-                </div>
-            </div>
             <div class="dash-item" style="--o:3">
                 <div class="s2s-panel mb-3" id="approvals" th:attr="data-mobile-open=${!pendingRuns.isEmpty()} ? 'true' : null">
                     <div class="panel-head">
                         <h6><i class="bi bi-clipboard-check me-2"></i>Needs your approval</h6>
                         <span class="pill warn" th:if="${pendingCount > 0}" th:text="${pendingCount + ' waiting'}">2 waiting</span>
                     </div>
-                    <div th:if="${pendingRuns.isEmpty()}" class="s2s-empty">
-                        <i class="bi bi-check2-circle d-block fs-3 mb-1 text-success"></i>
-                        Nothing waiting. You're all caught up.
-                    </div>
-                    <a th:each="run : ${pendingRuns}" class="s2s-row" th:href="@{/checklist-runs/runs/{id}(id=${run.id})}">
-                        <span class="avatar" th:text="${@fmt.initials(run.completedBy)}">TT</span>
-                        <span class="grow">
-                            <span class="title d-block" th:text="${run.task != null ? run.task.title : run.checklistName}">Task</span>
-                            <span class="meta d-block">
-                                <span th:text="${run.completedBy.getName()}">Tech</span>
-                                &middot; submitted <span th:text="${@fmt.ago(run.endTime)}">5 min ago</span>
+                    <div class="panel-scroll">
+                        <div th:if="${pendingRuns.isEmpty()}" class="s2s-empty">
+                            <i class="bi bi-check2-circle d-block fs-3 mb-1 text-success"></i>
+                            Nothing waiting. You're all caught up.
+                        </div>
+                        <a th:each="run : ${pendingRuns}" class="s2s-row" th:href="@{/checklist-runs/runs/{id}(id=${run.id})}">
+                            <span class="avatar" th:text="${@fmt.initials(run.completedBy)}">TT</span>
+                            <span class="grow">
+                                <span class="title d-block" th:text="${run.task != null ? run.task.title : run.checklistName}">Task</span>
+                                <span class="meta d-block">
+                                    <span th:text="${run.completedBy.getName()}">Tech</span>
+                                    &middot; submitted <span th:text="${@fmt.ago(run.endTime)}">5 min ago</span>
+                                </span>
                             </span>
-                        </span>
-                        <span th:if="${run.failCount > 0}" class="pill bad"
-                              th:text="${run.failCount + (run.failCount == 1 ? ' failed' : ' failed')}">2 failed</span>
-                        <span th:if="${run.failCount == 0}" class="pill ok d-none d-sm-inline-flex">No failures</span>
-                        <i class="bi bi-chevron-right chev"></i>
-                    </a>
+                            <span th:if="${run.failCount > 0}" class="pill bad"
+                                  th:text="${run.failCount + (run.failCount == 1 ? ' failed' : ' failed')}">2 failed</span>
+                            <span th:if="${run.failCount == 0}" class="pill ok d-none d-sm-inline-flex">No failures</span>
+                            <i class="bi bi-chevron-right chev"></i>
+                        </a>
+                    </div>
                 </div>
             </div>
             <div class="dash-item" style="--o:4">
-                <div class="s2s-panel mb-3">
+                <div class="s2s-panel mb-3" id="happening">
                     <div class="panel-head">
                         <h6><i class="bi bi-activity me-2"></i>Happening now</h6>
                         <a th:href="@{/dashboard/task-dashboard}">All tasks</a>
                     </div>
-                    <div th:if="${activeRuns.isEmpty()}" class="s2s-empty">No tasks in progress.</div>
-                    <a th:each="run : ${activeRuns}" class="s2s-row" th:href="@{/checklist-runs/runs/{id}(id=${run.id})}">
-                        <span class="avatar" th:text="${@fmt.initials(run.completedBy)}">TT</span>
-                        <span class="grow">
-                            <span class="title d-block" th:text="${run.task != null ? run.task.title : run.checklistName}">Task</span>
-                            <span class="meta d-block" th:text="${run.completedBy.getName() + ' · started ' + @fmt.when(run.startTime)}">Tech · started</span>
-                        </span>
-                        <span th:if="${pausedRunIds.contains(run.id)}" class="pill warn"><i class="bi bi-pause-fill"></i>Paused</span>
-                        <span th:unless="${pausedRunIds.contains(run.id)}" class="pill info">Working</span>
-                    </a>
+                    <div class="panel-scroll">
+                        <div th:if="${activeRuns.isEmpty()}" class="s2s-empty">No tasks in progress.</div>
+                        <a th:each="run : ${activeRuns}" class="s2s-row" th:href="@{/checklist-runs/runs/{id}(id=${run.id})}">
+                            <span class="avatar" th:text="${@fmt.initials(run.completedBy)}">TT</span>
+                            <span class="grow">
+                                <span class="title d-block" th:text="${run.task != null ? run.task.title : run.checklistName}">Task</span>
+                                <span class="meta d-block" th:text="${run.completedBy.getName() + ' · started ' + @fmt.when(run.startTime)}">Tech · started</span>
+                            </span>
+                            <span th:if="${pausedRunIds.contains(run.id)}" class="pill warn"><i class="bi bi-pause-fill"></i>Paused</span>
+                            <span th:unless="${pausedRunIds.contains(run.id)}" class="pill info">Working</span>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -94,22 +97,24 @@
                 <div th:replace="~{fragments/alerts :: alerts(${notifications})}"></div>
             </div>
             <div class="dash-item" style="--o:5">
-                <div class="s2s-panel mb-3">
+                <div class="s2s-panel mb-3" id="on-the-clock">
                     <div class="panel-head">
                         <h6><i class="bi bi-clock me-2"></i>On the clock</h6>
                         <a th:href="@{/technicians}">Technicians</a>
                     </div>
-                    <div th:if="${onTheClock.isEmpty()}" class="s2s-empty">Nobody is clocked in.</div>
-                    <div th:each="entry : ${onTheClock}" class="s2s-row"
-                         th:with="stale=${entry.date.isBefore(#temporals.createToday())}">
-                        <span class="avatar" th:text="${@fmt.initials(entry.user)}">TT</span>
-                        <span class="grow">
-                            <span class="title d-block" th:text="${entry.user.getName()}">Name</span>
-                            <span class="meta d-block" th:text="${'Since ' + @fmt.when(entry.clockInTime)}">Since 8:00 AM</span>
-                        </span>
-                        <a th:if="${stale}" class="pill bad text-decoration-none"
-                           th:href="@{'/payroll/employees/' + ${entry.user.id} + '?period=week&date=' + ${entry.date} + '#shift-' + ${entry.id}}"
-                           title="Open in Payroll to fix">Didn't clock out</a>
+                    <div class="panel-scroll">
+                        <div th:if="${onTheClock.isEmpty()}" class="s2s-empty">Nobody is clocked in.</div>
+                        <div th:each="entry : ${onTheClock}" class="s2s-row"
+                             th:with="stale=${entry.date.isBefore(#temporals.createToday())}">
+                            <span class="avatar" th:text="${@fmt.initials(entry.user)}">TT</span>
+                            <span class="grow">
+                                <span class="title d-block" th:text="${entry.user.getName()}">Name</span>
+                                <span class="meta d-block" th:text="${'Since ' + @fmt.when(entry.clockInTime)}">Since 8:00 AM</span>
+                            </span>
+                            <a th:if="${stale}" class="pill bad text-decoration-none"
+                               th:href="@{'/payroll/employees/' + ${entry.user.id} + '?period=week&date=' + ${entry.date} + '#shift-' + ${entry.id}}"
+                               title="Open in Payroll to fix">Didn't clock out</a>
+                        </div>
                     </div>
                 </div>
             </div>
