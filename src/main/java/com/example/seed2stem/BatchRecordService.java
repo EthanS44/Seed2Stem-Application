@@ -380,6 +380,7 @@ public class BatchRecordService {
             }
             case TRIMMING -> {
                 require(nonNegative(e.getTrimKg()), "Enter the trim weight in kg (0 if none).");
+                require(nonNegative(e.getStemKg()), "Enter the stems weight in kg (0 if none).");
                 require(nonNegative(e.getFlowerTrimmedKg()), "Enter the amount of flower trimmed in kg.");
             }
             case DRY_WEIGHT -> require(positive(e.getWeightKg()), "Enter the dried flower weight in kg.");

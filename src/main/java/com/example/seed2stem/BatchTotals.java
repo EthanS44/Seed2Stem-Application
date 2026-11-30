@@ -23,7 +23,7 @@ public class BatchTotals {
     private double wetKg;
     private double topsKg;
     private double bottomsKg;
-    /** Fan leaves and stems from debucking: one weight now; older entries split them. */
+    /** Fan leaves and stems: debucking (one weight now; older entries split them) plus stems from trimming. */
     private double fanLeafAndStemKg;
     private double trimKg;
     private double flowerTrimmedKg;
@@ -81,6 +81,7 @@ public class BatchTotals {
             }
             case TRIMMING -> {
                 trimKg += kg(e.getTrimKg());
+                fanLeafAndStemKg += kg(e.getStemKg());   // stems from trimming join the fan leaves and stems pool
                 flowerTrimmedKg += kg(e.getFlowerTrimmedKg());
             }
             case DRY_WEIGHT -> {

@@ -150,11 +150,15 @@
 
             <!-- TRIMMING -->
             <th:block th:if="${act == 'TRIMMING'}">
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <label class="form-label fw-semibold" for="br_trimKg">Trim / sugar leaves (kg)</label>
                     <input type="number" class="form-control" id="br_trimKg" name="br_trimKg" min="0" step="0.001" required th:value="${batchEntry.trimKg}">
                 </div>
-                <div class="col-md-6">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold" for="br_stemKg">Stems (kg)</label>
+                    <input type="number" class="form-control" id="br_stemKg" name="br_stemKg" min="0" step="0.001" required th:value="${batchEntry.stemKg}">
+                </div>
+                <div class="col-md-4">
                     <label class="form-label fw-semibold" for="br_flowerTrimmedKg">Flower trimmed (kg)</label>
                     <input type="number" class="form-control" id="br_flowerTrimmedKg" name="br_flowerTrimmedKg" min="0" step="0.001" required th:value="${batchEntry.flowerTrimmedKg}">
                 </div>
@@ -300,10 +304,10 @@
             const out = document.getElementById('lossPreview');
             if (!out) return;
             const b = currentBatch();
-            // Trimming: flower trimmed is the dry weight, and this entry's trim counts too.
+            // Trimming: flower trimmed is the dry weight, and this entry's trim and stems count too.
             const trimming = ACTION === 'TRIMMING';
             const dry = num(trimming ? 'br_flowerTrimmedKg' : 'br_weightKg');
-            const trim = trimming ? (num('br_trimKg') || 0) : 0;
+            const trim = trimming ? (num('br_trimKg') || 0) + (num('br_stemKg') || 0) : 0;
             if (!b || dry === null) { out.textContent = trimming ? 'Choose a batch and enter the flower trimmed.' : 'Choose a batch and enter the dry weight.'; return; }
             if (!b.wetKg) { out.textContent = 'No approved wet weight for this batch yet.'; return; }
             const loss = b.wetKg - (b.fanStemKg + b.trimKg + trim + b.dryKg + dry);
@@ -389,7 +393,7 @@
             varietySel.addEventListener('change', updateVariety);
             document.getElementById('br_newVarietyCode').addEventListener('input', updateVariety);
         }
-        ['br_weightKg', 'br_flowerTrimmedKg', 'br_trimKg'].forEach(id => {
+        ['br_weightKg', 'br_flowerTrimmedKg', 'br_trimKg', 'br_stemKg'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.addEventListener('input', updateLoss);
         });

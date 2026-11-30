@@ -149,7 +149,7 @@ public class BatchRecordEntry {
     public Double getLogWeightKg() {
         return switch (action) {
             case DEBUCK_DESTEM -> sum(weightKg, sum(fanLeafKg, stemKg));
-            case TRIMMING -> trimKg;
+            case TRIMMING -> sum(trimKg, stemKg);
             case DESTRUCTION -> material != null && material.isCountedByPlants() ? null : weightKg;
             default -> weightKg;
         };
@@ -173,7 +173,11 @@ public class BatchRecordEntry {
             case DEBUCK_DESTEM -> weightKg != null ? "Fan leaves and stems"
                     : join(fanLeafKg != null ? "Fan leaves " + String.format(kg, fanLeafKg) : null,
                     stemKg != null ? "stems " + String.format(kg, stemKg) : null);
-            case TRIMMING -> join("Trim (sugar leaves)",
+            // Older trimming entries had no stems weight.
+            case TRIMMING -> stemKg == null ? join("Trim (sugar leaves)",
+                    flowerTrimmedKg != null ? "flower trimmed " + String.format(kg, flowerTrimmedKg) : null)
+                    : join("Trim and stems", trimKg != null ? "trim " + String.format(kg, trimKg) : null,
+                    "stems " + String.format(kg, stemKg),
                     flowerTrimmedKg != null ? "flower trimmed " + String.format(kg, flowerTrimmedKg) : null);
             case DRY_WEIGHT -> "Final dried flower";
             case DESTRUCTION -> join(material == null ? "Destroyed"

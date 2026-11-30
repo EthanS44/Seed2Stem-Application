@@ -183,6 +183,24 @@ class BatchRecordServiceTest {
     }
 
     @Test
+    void totals_trimmingStemsAddToTheFanLeafAndStemWeight() {
+        BatchRecordEntry debuck = approved(BatchAction.DEBUCK_DESTEM, null, 4.0);
+        BatchRecordEntry trim = approved(BatchAction.TRIMMING, null, null);
+        trim.setTrimKg(0.5);
+        trim.setStemKg(0.75);
+        trim.setFlowerTrimmedKg(1.5);
+
+        BatchTotals t = BatchTotals.of(List.of(approved(BatchAction.HARVEST, 10, 10.0), debuck, trim));
+
+        assertEquals(4.75, t.getFanLeafAndStemKg(), 1e-9);
+        assertEquals(4.75, t.getOnHandFanLeafAndStemKg(), 1e-9);
+        assertEquals(0.5, t.getTrimKg(), 1e-9);
+        assertEquals(3.25, t.getLossKg(), 1e-9);              // 10 - (4.75 + 0.5 + 1.5)
+        assertEquals(1.25, trim.getLogWeightKg(), 1e-9);      // trim + stems
+        assertTrue(trim.getDetails().contains("stems 0.750 kg"));
+    }
+
+    @Test
     void totals_olderSplitFanLeafAndStemEntriesCountTowardTheCombinedWeight() {
         BatchRecordEntry oldDebuck = approved(BatchAction.DEBUCK_DESTEM, 10, null);
         oldDebuck.setStemKg(3.0);
