@@ -897,6 +897,9 @@ body { color: var(--s2s-ink); }
 @media (min-width: 992px) {
     .dash-layout { flex-direction: row; align-items: flex-start; gap: 1.25rem; }
     .dash-main, .dash-side { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+    /* Columns already list their sections in order; --o is only for the phone's single
+       column (and would put the resize bars, which have no --o, above the sections). */
+    .dash-item { order: 0; }
     .dash-main { flex: 2 1 0; }
     .dash-side { flex: 1 1 0; }
 }
