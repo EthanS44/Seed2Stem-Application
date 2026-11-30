@@ -61,8 +61,8 @@ public class BatchTotals {
                 firstTransferDate = earliest(firstTransferDate, e.getEntryDate());
             }
             case HARVEST -> {
-                // Tops first, then bottoms: both add wet weight, but a plant is only
-                // harvested once its bottoms are in. Older entries (no part) were whole plants.
+                // Whole plants (no part). Older two-pass harvests: tops then bottoms both
+                // added wet weight, and a plant was only harvested once its bottoms were in.
                 if (e.getHarvestPart() == HarvestPart.TOPS) {
                     plantsTopped += plants;
                     topsKg += kg(e.getWeightKg());
@@ -116,11 +116,11 @@ public class BatchTotals {
     /** Plants still alive in the batch: started, minus harvested, minus whole plants destroyed. */
     public int getLivePlants() { return Math.max(0, getPlantsStarted() - plantsHarvested - plantsDestroyed); }
 
-    /** Plants with their tops off, waiting for the bottoms harvest. */
-    public int getPlantsAwaitingBottoms() { return Math.max(0, plantsTopped - plantsBottomed); }
-
-    /** Live plants that haven't had their tops harvested yet. */
-    public int getPlantsReadyForTops() { return Math.max(0, getLivePlants() - getPlantsAwaitingBottoms()); }
+    /**
+     * Older two-pass harvests: plants with their tops off and no bottoms yet. Harvest is
+     * whole plants now, so once a batch's live plants are harvested none are left waiting.
+     */
+    public int getPlantsAwaitingBottoms() { return Math.min(getLivePlants(), Math.max(0, plantsTopped - plantsBottomed)); }
 
     public double getDestroyedKg(DestructionMaterial m) { return destroyedKgByMaterial.getOrDefault(m, 0.0); }
 

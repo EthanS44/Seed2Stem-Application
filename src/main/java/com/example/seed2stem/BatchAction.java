@@ -19,7 +19,7 @@ public enum BatchAction {
     FILTER_CHANGE("Clean and change filters (retired)",
             "No longer used: filter changes aren't tracked."),
     HARVEST("Harvest",
-            "Asks whether the tops or the bottoms are being harvested, plants cut and wet weight (kg). Tops come first; plants count as harvested once their bottoms are in."),
+            "Asks for plants cut down and their whole-plant wet weight (kg)."),
     DEBUCK_DESTEM("Debucking and destemming",
             "Asks for the weight of fan leaves and stems together (kg). Held as material awaiting destruction."),
     TRIMMING("Trimming",

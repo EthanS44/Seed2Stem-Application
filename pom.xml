@@ -11,7 +11,7 @@
     <groupId>com.example</groupId>
     <artifactId>Seed2Stem</artifactId>
     <!-- The app version shown at the top of every screen. Bump it here for each release. -->
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <name>Seed2Stem</name>
     <description>Seed2Stem</description>
     <url/>

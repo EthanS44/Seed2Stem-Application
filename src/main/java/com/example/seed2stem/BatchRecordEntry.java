@@ -166,7 +166,7 @@ public class BatchRecordEntry {
                     + " for veg";
             case TRANSFER_TO_FLOWER -> plantCount + " plants transferred to " + (room != null ? room.getDisplayName() : "?")
                     + " for flowering";
-            case HARVEST -> harvestPart == null ? "Wet weight (whole plant)"
+            case HARVEST -> harvestPart == null ? "Wet weight (whole plant)"   // tops/bottoms: older entries
                     : harvestPart == HarvestPart.TOPS ? "Tops harvested, wet weight"
                     : "Bottoms harvested, wet weight — plants harvested";
             // Older entries weighed fan leaves and stems separately.

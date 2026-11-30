@@ -219,7 +219,7 @@ class BatchRecordServiceTest {
     }
 
     @Test
-    void totals_plantsAreHarvestedOnlyOnceBottomsAreIn() {
+    void totals_olderTwoPassHarvests_plantsAreHarvestedOnlyOnceBottomsAreIn() {
         BatchRecordEntry tops = approved(BatchAction.HARVEST, 10, 6.0);
         tops.setHarvestPart(HarvestPart.TOPS);
         BatchRecordEntry bottoms = approved(BatchAction.HARVEST, 4, 3.5);
@@ -229,7 +229,6 @@ class BatchRecordServiceTest {
         assertEquals(0, topsOnly.getPlantsHarvested());
         assertEquals(12, topsOnly.getLivePlants());
         assertEquals(10, topsOnly.getPlantsAwaitingBottoms());
-        assertEquals(2, topsOnly.getPlantsReadyForTops());
         assertEquals(6.0, topsOnly.getWetKg(), 1e-9);
         assertEquals("Harvesting", topsOnly.getStage());
 
@@ -243,12 +242,26 @@ class BatchRecordServiceTest {
     }
 
     @Test
-    void submit_bottomsBeforeTops_isRejected() {
+    void totals_wholePlantHarvestAfterOlderTopsClearsThePlantsWaitingForBottoms() {
+        BatchRecordEntry tops = approved(BatchAction.HARVEST, 10, 6.0);
+        tops.setHarvestPart(HarvestPart.TOPS);
+        BatchRecordEntry whole = approved(BatchAction.HARVEST, 12, 4.0);   // no part: whole plants
+
+        BatchTotals t = BatchTotals.of(List.of(approved(BatchAction.CLONING, 12, null), tops, whole));
+
+        assertEquals(12, t.getPlantsHarvested());
+        assertEquals(0, t.getLivePlants());
+        assertEquals(0, t.getPlantsAwaitingBottoms());
+        assertEquals(10.0, t.getWetKg(), 1e-9);
+        assertEquals("Harvested", t.getStage());
+    }
+
+    @Test
+    void submit_wholePlantHarvest_needsNoPartAndCountsThePlants() {
         Batch b = batch(BatchSource.CLONES);
         BatchRecordEntry e = entry(BatchAction.HARVEST);
         e.setBatch(b);
-        e.setHarvestPart(HarvestPart.BOTTOMS);
-        e.setPlantCount(5);
+        e.setPlantCount(11);
         e.setWeightKg(2.0);
         when(runRepo.findById(10L)).thenReturn(Optional.of(run));
         when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
@@ -257,20 +270,8 @@ class BatchRecordServiceTest {
         when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.PENDING)).thenReturn(List.of(e));
 
         BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
-        assertTrue(ex.getMessage().startsWith("Harvest the tops first"));
-    }
-
-    @Test
-    void submit_harvestWithoutPart_isRejected() {
-        BatchRecordEntry e = entry(BatchAction.HARVEST);
-        e.setBatch(batch(BatchSource.CLONES));
-        e.setPlantCount(5);
-        e.setWeightKg(2.0);
-        when(runRepo.findById(10L)).thenReturn(Optional.of(run));
-        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
-
-        BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
-        assertEquals("Choose whether you're harvesting the tops or the bottoms.", ex.getMessage());
+        assertTrue(ex.getMessage().startsWith("Only 10 plants in"), ex.getMessage());
+        assertTrue(ex.getMessage().endsWith("are left to harvest."), ex.getMessage());
     }
 
     @Test
@@ -684,11 +685,31 @@ class BatchRecordServiceTest {
 
         service.approveRun(10L, manager, "ok");
 
+        // The code keeps the destination room; the batch sits in B3 while in propagation.
         verify(batchRepo).save(argThat(b -> b.getBatchCode().equals("261008-BLD-B1")
-                && b.getSource() == BatchSource.CLONES && b.getRoom() == Room.B1));
+                && b.getSource() == BatchSource.CLONES && b.getRoom() == Room.B3));
         assertEquals(BatchEntryStatus.APPROVED, e.getStatus());
         assertNotNull(e.getBatch());
         verify(runService).authorizeByManager(10L, manager, "ok");
+    }
+
+    @Test
+    void startup_movesBatchesStillInPropagationToB3_only() {
+        Batch propagating = batch(BatchSource.CLONES);               // in B1, nothing transferred yet
+        Batch flowering = batch(BatchSource.SEEDS);
+        flowering.setId(51L);
+        when(batchRepo.findAllByOrderByStartDateDescIdDesc()).thenReturn(List.of(propagating, flowering));
+        when(entryRepo.findByBatchAndStatus(propagating, BatchEntryStatus.APPROVED))
+                .thenReturn(List.of(approved(BatchAction.CLONING, 20, null)));
+        when(entryRepo.findByBatchAndStatus(flowering, BatchEntryStatus.APPROVED))
+                .thenReturn(List.of(approved(BatchAction.RECEIVE_SEEDS, 20, null), approved(BatchAction.TRANSFER_TO_FLOWER, 20, null)));
+
+        service.movePropagatingBatchesToPropagationRoom();
+
+        assertEquals(Room.B3, propagating.getRoom());
+        assertEquals(Room.B1, flowering.getRoom());
+        verify(batchRepo).save(propagating);
+        verify(batchRepo, never()).save(flowering);
     }
 
     @Test

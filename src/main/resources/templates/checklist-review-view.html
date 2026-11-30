@@ -111,7 +111,7 @@
                         <div th:if="${batchEntry.batch == null and batchEntry.proposedBatchCode != null}" class="small text-muted fw-normal">created on approval</div>
                     </div>
                 </div>
-                <div class="check-row" th:if="${batchEntry.room != null}"><div class="label">Room</div><div class="value" th:text="${batchEntry.room.getDisplayName()}"></div></div>
+                <div class="check-row" th:if="${batchEntry.room != null}"><div class="label" th:text="${batchEntry.action.isCreatesBatch()} ? 'Destination room' : 'Room'">Room</div><div class="value" th:text="${batchEntry.room.getDisplayName()}"></div></div>
                 <div class="check-row" th:if="${batchEntry.getVarietyLabel() != null and batchEntry.action.isCreatesBatch()}"><div class="label">Variety</div><div class="value" th:text="${batchEntry.getVarietyLabel()}"></div></div>
                 <div class="check-row" th:if="${batchEntry.harvestPart != null}"><div class="label">Harvesting</div><div class="value" th:text="${batchEntry.harvestPart.getDisplayName()}"></div></div>
                 <div class="check-row" th:if="${batchEntry.plantCount != null}"><div class="label" th:text="${batchEntry.action.name() == 'DESTRUCTION'} ? 'Plants destroyed' : 'Plant count'">Plant count</div><div class="value" th:text="${batchEntry.plantCount}"></div></div>

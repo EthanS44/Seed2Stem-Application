@@ -1,5 +1,7 @@
 package com.example.seed2stem;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.MultiValueMap;
@@ -71,6 +73,23 @@ public class BatchRecordService {
         return entryRepo.findByRunId(runId);
     }
 
+    /**
+     * Batches created before propagation moved to B3 still sit in their destination room.
+     * Move the ones still in propagation (nothing transferred yet) to B3 at startup.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    @Transactional
+    public void movePropagatingBatchesToPropagationRoom() {
+        for (Batch b : batchRepo.findAllByOrderByStartDateDescIdDesc()) {
+            if (b.getRoom() == Room.PROPAGATION) continue;
+            String stage = totalsFor(b).getStage();
+            if (stage.equals("Propagation") || stage.equals("Started")) {
+                b.setRoom(Room.PROPAGATION);
+                batchRepo.save(b);
+            }
+        }
+    }
+
     public BatchTotals totalsFor(Batch batch) {
         return BatchTotals.of(entryRepo.findByBatchAndStatus(batch, BatchEntryStatus.APPROVED));
     }
@@ -128,8 +147,6 @@ public class BatchRecordService {
                 o.put("variety", b.getVariety().getName());
                 o.put("stage", t.getStage());
                 o.put("livePlants", t.getLivePlants());
-                o.put("readyForTops", t.getPlantsReadyForTops());
-                o.put("awaitingBottoms", t.getPlantsAwaitingBottoms());
                 o.put("room", room.name());
                 o.put("transferable", Math.max(0, t.getPlantsStarted() - t.getPlantsDestroyed() - t.getPlantsTransferred()));
                 o.put("vegTransferable", Math.max(0, t.getPlantsStarted() - t.getPlantsDestroyed() - t.getPlantsToVeg()));
@@ -171,7 +188,6 @@ public class BatchRecordService {
         model.put("cloneSources", cloneSources);
         model.put("varieties", varieties);
         model.put("materialOptions", DestructionMaterial.selectable());
-        model.put("harvestParts", HarvestPart.values());
         model.put("batchEntryDate", entryDate);
         model.put("batchCodeDate", entryDate.format(CODE_DATE));
         model.put("batchesByRoom", batchesByRoom);
@@ -273,7 +289,7 @@ public class BatchRecordService {
         e.setFlowerTrimmedKg(parseKg(params.getFirst("br_flowerTrimmedKg")));
         e.setSource(text(params.getFirst("br_source")));
         e.setLotNumber(text(params.getFirst("br_lotNumber")));
-        e.setHarvestPart(parseEnum(HarvestPart.class, params.getFirst("br_harvestPart")));
+        e.setHarvestPart(null);   // harvest is whole plants; parts are only on older entries
         e.setMaterial(parseEnum(DestructionMaterial.class, params.getFirst("br_material")));
         e.setDestructionMethod(text(params.getFirst("br_destructionMethod")));
         e.setWitness(text(params.getFirst("br_witness")));
@@ -371,7 +387,6 @@ public class BatchRecordService {
                 require(positive(e.getPlantCount()), "Enter the number of plants moved.");
             }
             case HARVEST -> {
-                require(e.getHarvestPart() != null, "Choose whether you're harvesting the tops or the bottoms.");
                 require(positive(e.getPlantCount()), "Enter the number of plants cut down.");
                 require(positive(e.getWeightKg()), "Enter the wet weight in kg.");
             }
@@ -411,7 +426,8 @@ public class BatchRecordService {
                 batch = new Batch();
                 batch.setBatchCode(code);
                 batch.setVariety(variety);
-                batch.setRoom(e.getRoom());
+                // Propagation happens in B3; the destination room is only in the batch code.
+                batch.setRoom(Room.PROPAGATION);
                 batch.setSource(source);
                 batch.setStartDate(e.getEntryDate());
                 batch.setCreatedAt(LocalDateTime.now());
@@ -470,20 +486,8 @@ public class BatchRecordService {
                 require(plants <= left, "Only " + Math.max(0, left) + " plants in " + code + " are left to transfer.");
             }
             case HARVEST -> {
-                // Tops come off first; bottoms only on plants whose tops are already in.
-                HarvestPart part = e.getHarvestPart();
-                int pendingSame = pending.stream()
-                        .filter(p -> p.getAction() == BatchAction.HARVEST && p.getHarvestPart() == part)
-                        .mapToInt(p -> p.getPlantCount() != null ? p.getPlantCount() : 0).sum();
-                if (part == HarvestPart.TOPS) {
-                    int left = approved.getPlantsReadyForTops() - pendingSame;
-                    require(plants <= left, "Only " + Math.max(0, left) + " plants in " + code + " still need their tops harvested.");
-                } else {
-                    int left = approved.getPlantsAwaitingBottoms() - pendingSame;
-                    require(plants <= left, left <= 0
-                            ? "Harvest the tops first. No plants in " + code + " are waiting for their bottoms."
-                            : "Only " + left + " plants in " + code + " have their tops off and are waiting for bottoms.");
-                }
+                int left = approved.getLivePlants() - pendingPlants(pending, BatchAction.HARVEST);
+                require(plants <= left, "Only " + Math.max(0, left) + " plants in " + code + " are left to harvest.");
             }
             case DESTRUCTION -> {
                 DestructionMaterial m = e.getMaterial();

@@ -1,8 +1,9 @@
 package com.example.seed2stem;
 
 /**
- * Harvest happens in two tasks: the tops of the plants first, then the bottoms.
- * Both add wet weight; a plant only counts as harvested once its bottoms are in.
+ * Older harvests only: for a while harvest was done in two passes, tops first, then
+ * bottoms. Both added wet weight; a plant counted as harvested once its bottoms were in.
+ * New harvests are whole plants and have no part. Kept so those records still load.
  */
 public enum HarvestPart {
     TOPS("Tops"),

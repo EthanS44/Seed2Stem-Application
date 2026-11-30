@@ -53,6 +53,7 @@ public class DataLoader implements CommandLineRunner {
         // After the count check above, so a brand-new database still gets the inspections.
         seedBatchTasks();
         archiveRetiredTasks();
+        restoreWholePlantHarvestDescription();
     }
 
     /**
@@ -61,6 +62,12 @@ public class DataLoader implements CommandLineRunner {
      * included, so archiving a seeded task keeps it gone. The batch inputs come
      * from the action, so these checklists start with no extra questions.
      */
+    static final String HARVEST_DESCRIPTION =
+            "Log plants cut down and their whole-plant wet weight, before any leaves or stems come off.";
+    /** What the Harvest task said while harvest was split into tops and bottoms. */
+    static final String SPLIT_HARVEST_DESCRIPTION =
+            "Harvest is done in two passes: tops first, then bottoms. Choose which, then log plants cut and the wet weight, before any leaves or stems come off. Plants count as harvested once their bottoms are in.";
+
     private void seedBatchTasks() {
         seedBatchTask(BatchAction.RECEIVE_SEEDS, "Receive Seeds",
                 "Log incoming seeds. Creates a new batch (YYMMDD-VVV-Room).");
@@ -71,7 +78,7 @@ public class DataLoader implements CommandLineRunner {
         seedBatchTask(BatchAction.TRANSFER_TO_FLOWER, "Transfer to Flower",
                 "Log plants moved into a flowering room. Flowering starts here: lights 12 h on, 12 h off, nutrient cycle changes, about 3 months to harvest.");
         seedBatchTask(BatchAction.HARVEST, "Harvest",
-                "Harvest is done in two passes: tops first, then bottoms. Choose which, then log plants cut and the wet weight, before any leaves or stems come off. Plants count as harvested once their bottoms are in.");
+                HARVEST_DESCRIPTION);
         seedBatchTask(BatchAction.DEBUCK_DESTEM, "Debucking and Destemming",
                 "Log the weight of fan leaves and stems removed, weighed together.");
         seedBatchTask(BatchAction.TRIMMING, "Trimming",
@@ -92,6 +99,20 @@ public class DataLoader implements CommandLineRunner {
                 t.setDeleted(true);
                 taskRepo.save(t);
                 log.info("Archived retired task: {}", t.getTitle());
+            }
+        }
+    }
+
+    /**
+     * Harvest is whole plants again. The Harvest task's description is only seeded once, so
+     * swap the tops-and-bottoms wording back, unless someone has since written their own.
+     */
+    private void restoreWholePlantHarvestDescription() {
+        for (Task t : taskRepo.findByBatchActionAndDeletedFalse(BatchAction.HARVEST)) {
+            if (SPLIT_HARVEST_DESCRIPTION.equals(t.getDescription())) {
+                t.setDescription(HARVEST_DESCRIPTION);
+                taskRepo.save(t);
+                log.info("Updated Harvest task description for whole-plant harvest");
             }
         }
     }
