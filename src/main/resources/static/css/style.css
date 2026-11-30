@@ -949,3 +949,26 @@ body { color: var(--s2s-ink); }
     .dash-page .dash-item > .alerts-panel { flex-grow: 0; }   /* only as tall as its alerts */
     .dash-page .panel-scroll { flex: 1 1 auto; min-height: 4.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
+
+/* Drag bars between stacked dashboard sections (desktop only; see layout.html). The bar
+   sits in the gap between the two sections, so it doesn't add any space. */
+.dash-resizer { display: none; }
+@media (min-width: 992px) and (min-height: 600px) {
+    .dash-page .dash-layout .dash-item.sized { flex: var(--grow) 1 0; }
+    .dash-page .dash-layout .dash-item.sized > .s2s-panel { flex-grow: 1; }
+    .dash-page .dash-resizer {
+        display: block; flex: none; position: relative;
+        height: 1.25rem; margin: -1.25rem 0;
+        cursor: row-resize; touch-action: none; outline: none;
+    }
+    .dash-resizer::after {
+        content: ''; position: absolute; left: 50%; top: 50%;
+        width: 48px; height: 4px; margin: -2px 0 0 -24px; border-radius: 2px;
+        background: #c9d3da; opacity: 0; transition: opacity .15s, background-color .15s;
+    }
+    .dash-layout:hover .dash-resizer::after { opacity: .7; }
+    .dash-resizer:hover::after, .dash-resizer:focus-visible::after, .dash-resizer.dragging::after {
+        opacity: 1; background: var(--s2s-green);
+    }
+    body.dash-resizing { cursor: row-resize; user-select: none; }
+}
