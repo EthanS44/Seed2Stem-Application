@@ -918,18 +918,34 @@ body { color: var(--s2s-ink); }
     .dash-tech > .dash-side > .dash-item:nth-child(2) { grid-column: 2; }  /* Start a task */
     .dash-tech > .dash-side > .dash-item:nth-child(1) { grid-column: 3; }  /* Alerts */
 }
+/* Tasks page: two equal columns; managers on wide screens get Needs approval in the middle. */
+@media (min-width: 992px) {
+    .dash-tasks > .dash-main, .dash-tasks > .dash-side { flex: 1 1 0; }
+}
+@media (min-width: 1200px) {
+    .dash-layout.dash-tasks.has-approvals {
+        display: grid; align-items: stretch;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: minmax(0, 1fr);
+    }
+    .dash-tasks.has-approvals > .dash-side { display: contents; }
+    .dash-tasks.has-approvals > .dash-main { grid-column: 1; grid-row: 1; }
+    .dash-tasks.has-approvals > .dash-side > .dash-item:nth-child(1) { grid-column: 2; grid-row: 1; }  /* Needs approval */
+    .dash-tasks.has-approvals > .dash-side > .dash-item:nth-child(2) { grid-column: 3; grid-row: 1; }  /* Start a task */
+}
 /* Desktop screens tall enough: the dashboard is exactly one screen high. */
 @media (min-width: 992px) and (min-height: 600px) {
     .s2s-content.dash-page { height: 100vh; display: flex; flex-direction: column; padding-bottom: 1.25rem; }
     .dash-page > .page-head { flex: none; margin-bottom: 1rem; }
-    .dash-page > .dash-stats { flex: none; }
+    .dash-page > .dash-stats, .dash-page > .clock-required { flex: none; }
     .dash-page .dash-layout { flex: 1 1 auto; min-height: 0; margin-bottom: 0; align-items: stretch; }
     .dash-page .dash-main, .dash-page .dash-side { min-height: 0; }
     /* Never squeeze a section below its header plus a row or so. */
     .dash-page .dash-item { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 7.75rem; }
     .dash-page .dash-main > .dash-item:last-child, .dash-page .dash-side > .dash-item:last-child { flex-grow: 1; }
     .dash-page .dash-item > .s2s-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-    .dash-page .s2s-panel > .panel-head, .dash-page .s2s-panel > .list-search { flex: none; }
+    .dash-page .s2s-panel > .panel-head, .dash-page .s2s-panel > .list-search,
+    .dash-page .s2s-panel > .done-filters { flex: none; }
     .dash-page .dash-item > .alerts-panel { flex-grow: 0; }   /* only as tall as its alerts */
     .dash-page .panel-scroll { flex: 1 1 auto; min-height: 4.5rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 }
