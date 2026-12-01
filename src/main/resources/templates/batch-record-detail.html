@@ -24,14 +24,23 @@
         </a>
     </div>
 
-    <div class="row g-3 mb-3">
+    <div th:if="${success}" class="alert alert-success" role="alert" th:text="${success}"></div>
+    <div th:if="${batch.openingStage != null}" class="alert alert-light border py-2 small">
+        <i class="bi bi-journal-plus me-1"></i>
+        Added as an existing batch on <strong th:text="${#temporals.format(batch.createdAt, 'MMM d, yyyy')}">Nov 30, 2026</strong>:
+        <span th:text="${batch.openingStage.getDisplayName().toLowerCase() + ', ' + batch.openingPlants + ' plants'
+                         + (batch.openingWetKg != null ? ', ' + #numbers.formatDecimal(batch.openingWetKg, 1, 3) + ' kg wet' : '')}">flowering, 510 plants</span>.
+        Counts start from there; earlier history isn't in Seed2Stem.
+    </div>
+
+    <div class="row g-3 mb-3" th:unless="${batch.openingStage != null and batch.openingStage.isInFloweringRoom() and totals.firstTransferDate == null}">
         <div class="col-12">
             <div class="alert alert-light border mb-0 py-2 small h-100">
                 <i class="bi bi-calendar-event me-1"></i>
                 <span th:if="${totals.firstTransferDate == null}">
                     <th:block th:if="${totals.firstVegDate != null}">In veg since
                         <strong th:text="${#temporals.format(totals.firstVegDate, 'MMM d')}">Oct 20</strong>.</th:block>
-                    <th:block th:if="${totals.firstVegDate == null}">Propagation stage.</th:block>
+                    <th:block th:if="${totals.firstVegDate == null}" th:text="${totals.stage == 'Vegetative'} ? 'In veg.' : 'Propagation stage.'">Propagation stage.</th:block>
                     Transfer to flower expected around
                     <strong th:text="${#temporals.format(expectedTransfer, 'MMM d')}">Oct 29</strong> (about 3 weeks after start).
                 </span>

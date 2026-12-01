@@ -12,7 +12,12 @@
             <h4>Batch Records</h4>
             <div class="sub">Batches start when a Receive Seeds or Cloning task is approved. Every approved task adds a line.</div>
         </div>
+        <a th:if="${isDeveloper}" th:href="@{/batch-records/existing}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-journal-plus me-1"></i>Add existing batch
+        </a>
     </div>
+
+    <div th:if="${success}" class="alert alert-success" role="alert" th:text="${success}"></div>
 
     <!-- New batches waiting for a manager -->
     <div th:if="${!pendingNewBatches.isEmpty()}" class="s2s-panel mb-3">

@@ -40,9 +40,35 @@ public class BatchTotals {
     private LocalDate firstHarvestDate;
 
     public static BatchTotals of(List<BatchRecordEntry> approvedEntries) {
+        return of(null, approvedEntries);
+    }
+
+    /** Totals for a batch: its opening balance (if it was added as already existing), plus its entries. */
+    public static BatchTotals of(Batch batch, List<BatchRecordEntry> approvedEntries) {
         BatchTotals t = new BatchTotals();
+        if (batch != null) t.addOpening(batch);
         for (BatchRecordEntry e : approvedEntries) t.add(e);
         return t;
+    }
+
+    /** A batch that existed before Seed2Stem: every plant got as far as its opening stage. */
+    private void addOpening(Batch b) {
+        if (b.getOpeningStage() == null || b.getOpeningPlants() == null) return;
+        int n = b.getOpeningPlants();
+        if (b.getSource() == BatchSource.SEEDS) seedsReceived += n; else clonesCut += n;
+        OpeningStage s = b.getOpeningStage();
+        if (s == OpeningStage.PROPAGATION) return;
+        plantsToVeg += n;
+        if (s == OpeningStage.VEGETATIVE) {
+            vegByRoom.merge(Room.PROPAGATION, n, Integer::sum);
+            return;
+        }
+        plantsTransferred += n;
+        if (b.getRoom() != null) transferredByRoom.merge(b.getRoom(), n, Integer::sum);
+        if (s == OpeningStage.HARVESTED) {
+            plantsHarvested += n;
+            wetKg += kg(b.getOpeningWetKg());
+        }
     }
 
     private void add(BatchRecordEntry e) {

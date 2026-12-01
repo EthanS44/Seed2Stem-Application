@@ -9,7 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +47,50 @@ public class BatchRecordController {
         }
         model.addAttribute("rows", rows);
         model.addAttribute("pendingNewBatches", batchRecordService.pendingNewBatches());
+        model.addAttribute("isDeveloper", isDeveloper(session));
         return "batch-records";
+    }
+
+    /** Developers: add a batch that already existed when Seed2Stem went live. */
+    @GetMapping("/existing")
+    public String existingForm(HttpSession session, Model model) {
+        if (!isDeveloper(session)) return redirectFor(session);
+        fillExistingForm(model);
+        return "batch-existing";
+    }
+
+    @PostMapping("/existing")
+    public String addExisting(@RequestParam(required = false) String batchCode,
+                              @RequestParam(required = false) String varietyName,
+                              @RequestParam(required = false) BatchSource source,
+                              @RequestParam(required = false) Room room,
+                              @RequestParam(required = false) OpeningStage stage,
+                              @RequestParam(required = false) Integer plants,
+                              @RequestParam(required = false) Double wetKg,
+                              HttpSession session, Model model, RedirectAttributes flash) {
+        if (!isDeveloper(session)) return redirectFor(session);
+        try {
+            Batch b = batchRecordService.addExistingBatch(batchCode, varietyName, source, room, stage, plants, wetKg);
+            flash.addFlashAttribute("success", "Added " + b.getBatchCode() + ".");
+            return "redirect:/batch-records/" + b.getId();
+        } catch (BatchRecordException ex) {
+            fillExistingForm(model);
+            model.addAttribute("error", ex.getMessage());
+            model.addAttribute("batchCode", batchCode);
+            model.addAttribute("varietyName", varietyName);
+            model.addAttribute("source", source);
+            model.addAttribute("room", room);
+            model.addAttribute("stage", stage);
+            model.addAttribute("plants", plants);
+            model.addAttribute("wetKg", wetKg);
+            return "batch-existing";
+        }
+    }
+
+    private static void fillExistingForm(Model model) {
+        model.addAttribute("sources", BatchSource.values());
+        model.addAttribute("rooms", Room.values());
+        model.addAttribute("stages", OpeningStage.values());
     }
 
     @GetMapping("/{id}")
@@ -84,6 +130,11 @@ public class BatchRecordController {
         User user = (User) session.getAttribute("loggedInUser");
         return user != null && (user.getAccountType() == AccountType.MANAGER
                 || user.getAccountType() == AccountType.DEVELOPER);
+    }
+
+    private static boolean isDeveloper(HttpSession session) {
+        User user = (User) session.getAttribute("loggedInUser");
+        return user != null && user.getAccountType() == AccountType.DEVELOPER;
     }
 
     private static String redirectFor(HttpSession session) {

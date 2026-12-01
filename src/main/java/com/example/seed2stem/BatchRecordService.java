@@ -90,8 +90,69 @@ public class BatchRecordService {
         }
     }
 
+    private static final Pattern BATCH_CODE = Pattern.compile("^(\\d{6})-([A-Z]{2,3})-(B\\d)$");
+
+    /**
+     * Adds a batch that already existed when Seed2Stem went live, with its current stage,
+     * plant count and (once harvested) wet weight as an opening balance. No past entries
+     * are made. Developers only. Returns the new batch.
+     */
+    @Transactional
+    public Batch addExistingBatch(String batchCode, String varietyName, BatchSource source, Room room,
+                                  OpeningStage stage, Integer plants, Double wetKg) {
+        String code = batchCode == null ? "" : batchCode.trim().toUpperCase();
+        var m = BATCH_CODE.matcher(code);
+        require(m.matches(), "Batch number must look like 260821-LPP-B1 (date, variety code, room).");
+        LocalDate start;
+        try {
+            start = LocalDate.parse(m.group(1), CODE_DATE);
+        } catch (java.time.format.DateTimeParseException ex) {
+            throw new BatchRecordException("The batch number doesn't start with a real date (YYMMDD).");
+        }
+        Room codeRoom = parseEnum(Room.class, m.group(3));
+        require(codeRoom != null, "The batch number ends in a room that doesn't exist.");
+        require(batchRepo.findByBatchCode(code).isEmpty(), "Batch " + code + " already exists.");
+
+        String name = varietyName == null ? "" : varietyName.trim();
+        require(!name.isEmpty(), "Enter the variety name.");
+        String varietyCode = m.group(2);
+        Variety byCode = varietyRepo.findByCode(varietyCode).orElse(null);
+        Variety byName = varietyRepo.findByNameIgnoreCase(name).orElse(null);
+        if (byCode != null) {
+            require(byCode.getName().equalsIgnoreCase(name),
+                    "Variety code " + varietyCode + " already belongs to " + byCode.getName() + ".");
+        } else {
+            require(byName == null, byName == null ? "" : byName.getName() + " already has the code " + byName.getCode()
+                    + ", not " + varietyCode + ".");
+        }
+
+        require(source != null, "Choose whether the batch started from clones or seeds.");
+        require(stage != null, "Choose the batch's current stage.");
+        require(room != null, "Choose the room the batch is in now.");
+        require(stage.isInFloweringRoom() ? room.isFlowering() : room == Room.PROPAGATION,
+                stage.isInFloweringRoom() ? "A " + stage.getDisplayName().toLowerCase() + " batch is in a flowering room (B1 or B2)."
+                        : "A batch in " + stage.getDisplayName().toLowerCase() + " is in " + Room.PROPAGATION.getDisplayName() + ".");
+        require(positive(plants), "Enter the number of plants.");
+        if (stage == OpeningStage.HARVESTED) {
+            require(positive(wetKg), "Enter the total wet weight harvested in kg.");
+        }
+
+        Variety variety = byCode != null ? byCode : varietyRepo.save(new Variety(name, varietyCode));
+        Batch b = new Batch();
+        b.setBatchCode(code);
+        b.setVariety(variety);
+        b.setRoom(room);
+        b.setSource(source);
+        b.setStartDate(start);
+        b.setCreatedAt(LocalDateTime.now());
+        b.setOpeningStage(stage);
+        b.setOpeningPlants(plants);
+        b.setOpeningWetKg(stage == OpeningStage.HARVESTED ? BatchTotals.round3(wetKg) : null);
+        return batchRepo.save(b);
+    }
+
     public BatchTotals totalsFor(Batch batch) {
-        return BatchTotals.of(entryRepo.findByBatchAndStatus(batch, BatchEntryStatus.APPROVED));
+        return BatchTotals.of(batch, entryRepo.findByBatchAndStatus(batch, BatchEntryStatus.APPROVED));
     }
 
     /**

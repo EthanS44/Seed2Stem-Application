@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Seed2Stem - Add Existing Batch')}"></head>
+<body>
+
+<nav th:replace="~{fragments/layout :: topbar}"></nav>
+<nav th:replace="~{fragments/layout :: sidebar}"></nav>
+
+<!-- Developers: a batch that already existed when Seed2Stem went live. Its current
+     counts are stored as an opening balance; no past task entries are made. -->
+<main class="s2s-content">
+    <a th:href="@{/batch-records}" class="back-link"><i class="bi bi-arrow-left"></i>Batch Records</a>
+    <div class="page-head">
+        <div>
+            <h4>Add existing batch</h4>
+            <div class="sub">For batches already growing when Seed2Stem went live. Enter where they are now; tasks from here on add to it.</div>
+        </div>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+
+    <form method="post" th:action="@{/batch-records/existing}" class="s2s-panel" style="max-width: 720px">
+        <div class="panel-head"><h6><i class="bi bi-journal-plus me-2"></i>Batch</h6></div>
+        <div class="row g-3 p-3">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="batchCode">Batch number</label>
+                <input type="text" class="form-control font-monospace" id="batchCode" name="batchCode" required
+                       placeholder="260821-LPP-B1" pattern="\d{6}-[A-Za-z]{2,3}-[Bb]\d" th:value="${batchCode}">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="varietyName">Variety</label>
+                <input type="text" class="form-control" id="varietyName" name="varietyName" required
+                       placeholder="Lemon Pepper Punch" th:value="${varietyName}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold" for="source">Started from</label>
+                <select class="form-select" id="source" name="source" required>
+                    <option th:each="s : ${sources}" th:value="${s.name()}" th:text="${s.getDisplayName()}"
+                            th:selected="${source != null ? source == s : s.name() == 'CLONES'}">Clones</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold" for="stage">Stage now</label>
+                <select class="form-select" id="stage" name="stage" required>
+                    <option value="" th:selected="${stage == null}">Choose…</option>
+                    <option th:each="s : ${stages}" th:value="${s.name()}" th:text="${s.getDisplayName()}"
+                            th:selected="${stage == s}">Flowering</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold" for="room">Room now</label>
+                <select class="form-select" id="room" name="room" required>
+                    <option value="" th:selected="${room == null}">Choose…</option>
+                    <option th:each="r : ${rooms}" th:value="${r.name()}" th:text="${r.getDisplayName()}"
+                            th:selected="${room == r}">B1</option>
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="plants" id="plantsLabel">Plants</label>
+                <input type="number" class="form-control" id="plants" name="plants" min="1" step="1" required th:value="${plants}">
+            </div>
+            <div class="col-md-6" id="wetGroup">
+                <label class="form-label fw-semibold" for="wetKg">Total wet weight harvested (kg)</label>
+                <input type="number" class="form-control" id="wetKg" name="wetKg" min="0.001" step="0.001" th:value="${wetKg}">
+            </div>
+        </div>
+        <div class="px-3 pb-3 d-flex gap-2">
+            <button type="submit" class="btn btn-s2s"><i class="bi bi-plus-circle me-1"></i>Add batch</button>
+            <a th:href="@{/batch-records}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    // Wet weight only for a harvested batch; propagation and veg are in B3.
+    (function () {
+        const stage = document.getElementById('stage');
+        const room = document.getElementById('room');
+        const wetGroup = document.getElementById('wetGroup');
+        const wet = document.getElementById('wetKg');
+        const label = document.getElementById('plantsLabel');
+        function update() {
+            const harvested = stage.value === 'HARVESTED';
+            wetGroup.style.display = harvested ? '' : 'none';
+            wet.required = harvested;
+            wet.disabled = !harvested;
+            label.textContent = harvested ? 'Plants harvested'
+                : stage.value === 'PROPAGATION' ? 'Clones / seedlings' : 'Plants';
+            if ((stage.value === 'PROPAGATION' || stage.value === 'VEGETATIVE') && !room.value) room.value = 'B3';
+        }
+        stage.addEventListener('change', update);
+        update();
+    })();
+</script>
+</body>
+</html>

@@ -8,7 +8,9 @@ import java.time.LocalDateTime;
 /**
  * A grow batch. Created when a Receive Seeds or Cloning entry is approved;
  * every later task adds approved BatchRecordEntry rows to it. Totals are
- * derived from those entries, never stored here.
+ * derived from those entries, never stored here, except for a batch that already
+ * existed when Seed2Stem went live: its opening balance (stage, plants, wet weight)
+ * is stored here and the totals start from it.
  */
 @Entity
 @Table(name = "grow_batch")
@@ -40,6 +42,13 @@ public class Batch {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    /** Opening balance for a batch added as already existing; null for batches started in Seed2Stem. */
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(20)")
+    private OpeningStage openingStage;
+    private Integer openingPlants;
+    private Double openingWetKg;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getBatchCode() { return batchCode; }
@@ -54,4 +63,10 @@ public class Batch {
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public OpeningStage getOpeningStage() { return openingStage; }
+    public void setOpeningStage(OpeningStage openingStage) { this.openingStage = openingStage; }
+    public Integer getOpeningPlants() { return openingPlants; }
+    public void setOpeningPlants(Integer openingPlants) { this.openingPlants = openingPlants; }
+    public Double getOpeningWetKg() { return openingWetKg; }
+    public void setOpeningWetKg(Double openingWetKg) { this.openingWetKg = openingWetKg; }
 }

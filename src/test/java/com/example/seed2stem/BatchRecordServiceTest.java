@@ -790,4 +790,105 @@ class BatchRecordServiceTest {
         assertEquals(BatchEntryStatus.REJECTED, e.getStatus());
         verify(runService).rejectByManager(eq(10L), eq(manager), eq("redo"));
     }
+
+    // --- existing batches (opening balance) ---
+
+    private static Batch opening(OpeningStage stage, Room room, int plants, Double wetKg) {
+        Batch b = new Batch();
+        b.setBatchCode("260821-LPP-B1");
+        b.setRoom(room);
+        b.setSource(BatchSource.CLONES);
+        b.setStartDate(LocalDate.of(2026, 8, 21));
+        b.setOpeningStage(stage);
+        b.setOpeningPlants(plants);
+        b.setOpeningWetKg(wetKg);
+        return b;
+    }
+
+    @Test
+    void totals_openingBalanceSetsTheCurrentCountsForEachStage() {
+        BatchTotals harvested = BatchTotals.of(opening(OpeningStage.HARVESTED, Room.B1, 510, 725.5), List.of());
+        assertEquals(510, harvested.getClonesCut());
+        assertEquals(510, harvested.getPlantsTransferred());
+        assertEquals(510, harvested.getPlantsHarvested());
+        assertEquals(0, harvested.getLivePlants());
+        assertEquals(725.5, harvested.getWetKg(), 1e-9);
+        assertEquals("Harvested", harvested.getStage());
+
+        BatchTotals flowering = BatchTotals.of(opening(OpeningStage.FLOWERING, Room.B2, 510, null), List.of());
+        assertEquals(510, flowering.getLivePlants());
+        assertEquals(510, flowering.getTransferredByRoom().get(Room.B2));
+        assertEquals("Flowering", flowering.getStage());
+
+        BatchTotals veg = BatchTotals.of(opening(OpeningStage.VEGETATIVE, Room.B3, 520, null), List.of());
+        assertEquals(520, veg.getLivePlants());
+        assertTrue(veg.isInVeg());                      // can be cloned from
+
+        BatchTotals prop = BatchTotals.of(opening(OpeningStage.PROPAGATION, Room.B3, 780, null), List.of());
+        assertEquals(780, prop.getClonesCut());
+        assertEquals("Propagation", prop.getStage());
+    }
+
+    @Test
+    void totals_tasksAfterTheOpeningBalanceAddToIt() {
+        BatchRecordEntry debuck = approved(BatchAction.DEBUCK_DESTEM, null, 40.0);
+        BatchRecordEntry trim = approved(BatchAction.TRIMMING, null, null);
+        trim.setTrimKg(20.0);
+        trim.setFlowerTrimmedKg(100.0);
+        BatchTotals t = BatchTotals.of(opening(OpeningStage.HARVESTED, Room.B1, 510, 725.5), List.of(debuck, trim));
+        assertEquals(725.5 - 40 - 20 - 100, t.getLossKg(), 1e-9);
+        assertEquals("Dried", t.getStage());
+    }
+
+    @Test
+    void addExistingBatch_createsBatchAndVarietyWithTheOpeningBalance() {
+        when(batchRepo.findByBatchCode("260821-LPP-B1")).thenReturn(Optional.empty());
+        when(varietyRepo.findByCode("LPP")).thenReturn(Optional.empty());
+        when(varietyRepo.findByNameIgnoreCase("Lemon Pepper Punch")).thenReturn(Optional.empty());
+        when(varietyRepo.save(any(Variety.class))).thenAnswer(i -> i.getArgument(0));
+        when(batchRepo.save(any(Batch.class))).thenAnswer(i -> i.getArgument(0));
+
+        Batch b = service.addExistingBatch(" 260821-lpp-b1 ", "Lemon Pepper Punch", BatchSource.CLONES, Room.B1,
+                OpeningStage.HARVESTED, 510, 725.5);
+
+        assertEquals("260821-LPP-B1", b.getBatchCode());
+        assertEquals(LocalDate.of(2026, 8, 21), b.getStartDate());
+        assertEquals("Lemon Pepper Punch", b.getVariety().getName());
+        assertEquals("LPP", b.getVariety().getCode());
+        assertEquals(Room.B1, b.getRoom());
+        assertEquals(OpeningStage.HARVESTED, b.getOpeningStage());
+        assertEquals(510, b.getOpeningPlants());
+        assertEquals(725.5, b.getOpeningWetKg(), 1e-9);
+        verify(entryRepo, never()).save(any());   // no past entries
+    }
+
+    @Test
+    void addExistingBatch_rejectsWrongRoomForStageDuplicatesAndMissingWeight() {
+        Variety lpp = new Variety("Lemon Pepper Punch", "LPP");
+        lenient().when(varietyRepo.findByCode("LPP")).thenReturn(Optional.of(lpp));
+        lenient().when(varietyRepo.findByNameIgnoreCase(any())).thenReturn(Optional.of(lpp));
+        lenient().when(batchRepo.findByBatchCode(any())).thenReturn(Optional.empty());
+
+        BatchRecordException veg = assertThrows(BatchRecordException.class, () -> service.addExistingBatch(
+                "261015-LPP-B1", "Lemon Pepper Punch", BatchSource.CLONES, Room.B1, OpeningStage.VEGETATIVE, 520, null));
+        assertTrue(veg.getMessage().contains("B3"), veg.getMessage());
+
+        BatchRecordException noWeight = assertThrows(BatchRecordException.class, () -> service.addExistingBatch(
+                "260821-LPP-B1", "Lemon Pepper Punch", BatchSource.CLONES, Room.B1, OpeningStage.HARVESTED, 510, null));
+        assertEquals("Enter the total wet weight harvested in kg.", noWeight.getMessage());
+
+        BatchRecordException badDate = assertThrows(BatchRecordException.class, () -> service.addExistingBatch(
+                "261345-LPP-B1", "Lemon Pepper Punch", BatchSource.CLONES, Room.B1, OpeningStage.FLOWERING, 510, null));
+        assertTrue(badDate.getMessage().contains("date"), badDate.getMessage());
+
+        BatchRecordException otherName = assertThrows(BatchRecordException.class, () -> service.addExistingBatch(
+                "260918-LPP-B2", "Lemon Haze", BatchSource.CLONES, Room.B2, OpeningStage.FLOWERING, 510, null));
+        assertTrue(otherName.getMessage().contains("already belongs to Lemon Pepper Punch"), otherName.getMessage());
+
+        when(batchRepo.findByBatchCode("260918-LPP-B2")).thenReturn(Optional.of(new Batch()));
+        BatchRecordException dup = assertThrows(BatchRecordException.class, () -> service.addExistingBatch(
+                "260918-LPP-B2", "Lemon Pepper Punch", BatchSource.CLONES, Room.B2, OpeningStage.FLOWERING, 510, null));
+        assertEquals("Batch 260918-LPP-B2 already exists.", dup.getMessage());
+        verify(batchRepo, never()).save(any());
+    }
 }
