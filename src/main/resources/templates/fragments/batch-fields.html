@@ -276,7 +276,7 @@
             if (hint && b) {
                 if (ACTION === 'TRANSFER_TO_FLOWER') hint.textContent = b.transferable + ' plants left to transfer to flower.' + (room.value ? ' Records "X plants transferred to ' + room.value + ' for flowering".' : '');
                 if (ACTION === 'TRANSFER_TO_VEG') hint.textContent = b.vegTransferable + ' plants left to transfer to veg.' + (room.value ? ' Records "X plants transferred to ' + room.value + ' for veg".' : '');
-                if (ACTION === 'HARVEST') hint.textContent = b.livePlants + ' live plants left to harvest.';
+                if (ACTION === 'HARVEST') hint.textContent = b.harvestable + ' plants in flower left to harvest.';
             }
             const onHand = document.getElementById('onHandInfo');
             if (onHand) onHand.textContent = b

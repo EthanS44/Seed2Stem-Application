@@ -75,13 +75,14 @@ public class BatchRecordExportService {
             fill(sheet, ROW_CUTTING, started, t.getPlantsStarted(),
                     cuttingNote == null ? vegNote : vegNote == null ? cuttingNote : cuttingNote + "; " + vegNote);
 
-            LocalDate flowerStart = t.getFirstTransferDate();
+            // Plants destroyed before reaching flower: whole plants destroyed, up to the number that
+            // never went to flower. Going by count rather than date catches seedlings or clones
+            // left behind and destroyed after the rest of the batch had moved on.
             List<BatchRecordEntry> plantDestructions = of(approved, e -> e.getAction() == BatchAction.DESTRUCTION
                     && e.getMaterial() == DestructionMaterial.WHOLE_PLANTS);
-            List<BatchRecordEntry> vegDestroyed = of(plantDestructions,
-                    e -> flowerStart == null || e.getEntryDate().isBefore(flowerStart));
-            fill(sheet, ROW_VEG_DESTROYED, vegDestroyed,
-                    vegDestroyed.stream().mapToInt(e -> e.getPlantCount() != null ? e.getPlantCount() : 0).sum(), null);
+            int neverFlowered = Math.max(0, t.getPlantsStarted() - t.getPlantsTransferred());
+            int vegDestroyedCount = Math.min(t.getPlantsDestroyed(), neverFlowered);
+            fill(sheet, ROW_VEG_DESTROYED, vegDestroyedCount > 0 ? plantDestructions : List.of(), vegDestroyedCount, null);
 
             List<BatchRecordEntry> transfers = of(approved, e -> e.getAction() == BatchAction.TRANSFER_TO_FLOWER);
             fill(sheet, ROW_FLOWERING, transfers, t.getPlantsTransferred(), t.getTransferredByRoom().isEmpty() ? null

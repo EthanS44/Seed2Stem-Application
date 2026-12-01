@@ -143,6 +143,14 @@ public class BatchTotals {
     public int getLivePlants() { return Math.max(0, getPlantsStarted() - plantsHarvested - plantsDestroyed); }
 
     /**
+     * Plants in flower and not yet harvested: only plants transferred to flower can be
+     * harvested, so seedlings or clones that never left propagation don't count.
+     */
+    public int getPlantsLeftToHarvest() {
+        return Math.max(0, Math.min(getLivePlants(), plantsTransferred - plantsHarvested));
+    }
+
+    /**
      * Older two-pass harvests: plants with their tops off and no bottoms yet. Harvest is
      * whole plants now, so once a batch's live plants are harvested none are left waiting.
      */

@@ -266,12 +266,43 @@ class BatchRecordServiceTest {
         when(runRepo.findById(10L)).thenReturn(Optional.of(run));
         when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
         when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.APPROVED))
-                .thenReturn(List.of(approved(BatchAction.CLONING, 10, null)));
+                .thenReturn(List.of(approved(BatchAction.CLONING, 10, null), approved(BatchAction.TRANSFER_TO_FLOWER, 10, null)));
         when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.PENDING)).thenReturn(List.of(e));
 
         BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
         assertTrue(ex.getMessage().startsWith("Only 10 plants in"), ex.getMessage());
-        assertTrue(ex.getMessage().endsWith("are left to harvest."), ex.getMessage());
+        assertTrue(ex.getMessage().endsWith("are in flower and left to harvest."), ex.getMessage());
+    }
+
+    @Test
+    void submit_harvest_onlyCountsPlantsThatWentToFlower() {
+        // 40 seeds, only 38 moved on through veg to flower; the 2 left in propagation can't be harvested.
+        Batch b = batch(BatchSource.CLONES);
+        BatchRecordEntry e = entry(BatchAction.HARVEST);
+        e.setBatch(b);
+        e.setPlantCount(39);
+        e.setWeightKg(50.0);
+        when(runRepo.findById(10L)).thenReturn(Optional.of(run));
+        when(entryRepo.findByRun(run)).thenReturn(Optional.of(e));
+        when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.APPROVED)).thenReturn(List.of(
+                approved(BatchAction.CLONING, 40, null), approved(BatchAction.TRANSFER_TO_VEG, 38, null),
+                approved(BatchAction.TRANSFER_TO_FLOWER, 38, null)));
+        when(entryRepo.findByBatchAndStatus(b, BatchEntryStatus.PENDING)).thenReturn(List.of(e));
+
+        BatchRecordException ex = assertThrows(BatchRecordException.class, () -> service.submitRun(10L, List.of()));
+        assertTrue(ex.getMessage().startsWith("Only 38 plants in"), ex.getMessage());
+
+        e.setPlantCount(38);
+        service.submitRun(10L, List.of());
+        assertEquals(BatchEntryStatus.PENDING, e.getStatus());
+    }
+
+    @Test
+    void totals_plantsLeftToHarvest_areThoseInFlowerNotYetHarvested() {
+        BatchTotals t = BatchTotals.of(List.of(approved(BatchAction.CLONING, 40, null),
+                approved(BatchAction.TRANSFER_TO_FLOWER, 38, null), approved(BatchAction.HARVEST, 30, 5.0)));
+        assertEquals(10, t.getLivePlants());
+        assertEquals(8, t.getPlantsLeftToHarvest());
     }
 
     @Test

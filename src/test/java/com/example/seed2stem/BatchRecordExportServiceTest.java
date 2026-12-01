@@ -83,6 +83,7 @@ class BatchRecordExportServiceTest {
             assertEquals("Blue Dream", text(s, 9, 3));
             assertEquals(52.0, num(s, 9, 7));                   // clones cut
             assertEquals("Tess Tech", text(s, 9, 8));
+            assertEquals(2.0, num(s, 10, 7));                   // veg destroyed: the 2 plants that never went to flower
             assertEquals(50.0, num(s, 11, 7));                  // flowering transfer
             assertEquals("50 plants transferred to B1 for flowering", text(s, 11, 10));
             assertEquals(50.0, num(s, 12, 7));                  // plants harvested (bottoms)

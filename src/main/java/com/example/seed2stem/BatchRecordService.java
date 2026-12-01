@@ -226,6 +226,7 @@ public class BatchRecordService {
                 o.put("variety", b.getVariety().getName());
                 o.put("stage", t.getStage());
                 o.put("livePlants", t.getLivePlants());
+                o.put("harvestable", t.getPlantsLeftToHarvest());
                 o.put("room", room.name());
                 o.put("transferable", Math.max(0, t.getPlantsStarted() - t.getPlantsDestroyed() - t.getPlantsTransferred()));
                 o.put("vegTransferable", Math.max(0, t.getPlantsStarted() - t.getPlantsDestroyed() - t.getPlantsToVeg()));
@@ -565,8 +566,9 @@ public class BatchRecordService {
                 require(plants <= left, "Only " + Math.max(0, left) + " plants in " + code + " are left to transfer.");
             }
             case HARVEST -> {
-                int left = approved.getLivePlants() - pendingPlants(pending, BatchAction.HARVEST);
-                require(plants <= left, "Only " + Math.max(0, left) + " plants in " + code + " are left to harvest.");
+                int left = approved.getPlantsLeftToHarvest() - pendingPlants(pending, BatchAction.HARVEST);
+                require(plants <= left, "Only " + Math.max(0, left) + " plants in " + code
+                        + " are in flower and left to harvest.");
             }
             case DESTRUCTION -> {
                 DestructionMaterial m = e.getMaterial();
