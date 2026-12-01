@@ -163,6 +163,44 @@
             });
         });
 
+        // Date-and-time fields: some browsers (Safari, Firefox) only offer a calendar for
+        // datetime-local, so the time can't be picked. Show a date box and a time box instead;
+        // a hidden field keeps the original name and gets "YYYY-MM-DDTHH:mm" for the server.
+        document.querySelectorAll('input[type=datetime-local]').forEach(function (orig) {
+            var parts = (orig.value || '').split('T');
+            var wrap = document.createElement('div');
+            wrap.className = 'dt-split';
+            var date = document.createElement('input');
+            date.type = 'date';
+            date.className = orig.className;
+            date.value = parts[0] || '';
+            date.setAttribute('aria-label', 'Date');
+            var time = document.createElement('input');
+            time.type = 'time';
+            time.className = orig.className;
+            time.value = (parts[1] || '').slice(0, 5);
+            time.setAttribute('aria-label', 'Time');
+            var hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = orig.name;
+            hidden.value = orig.value;
+            if (orig.id) date.id = orig.id;           // the label still points at the first box
+            date.required = time.required = orig.required;
+            function sync() {
+                // Both or neither: a half-filled pair is left for the browser's required check.
+                hidden.value = date.value && time.value ? date.value + 'T' + time.value : '';
+                time.required = date.required = orig.required || !!(date.value || time.value);
+            }
+            date.addEventListener('input', sync);
+            time.addEventListener('input', sync);
+            date.addEventListener('change', sync);
+            time.addEventListener('change', sync);
+            wrap.appendChild(date);
+            wrap.appendChild(time);
+            wrap.appendChild(hidden);
+            orig.replaceWith(wrap);
+        });
+
         // Phones: every list section becomes a dropdown so pages need less scrolling.
         // Sections marked data-mobile-open start open (if none are, the first one does);
         // each viewer's open/closed choices are remembered per page in this browser.

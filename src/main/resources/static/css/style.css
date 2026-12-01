@@ -751,6 +751,11 @@ body { color: var(--s2s-ink); }
 .admin-more.show, .admin-more.collapsing { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .admin-more form:not(:last-child) { flex: 1 1 260px; }
 
+/* A date box and a time box side by side, in place of one date-and-time field */
+.dt-split { display: flex; gap: 0.5rem; }
+.dt-split input[type=date] { flex: 3 1 0; min-width: 0; }
+.dt-split input[type=time] { flex: 2 1 0; min-width: 0; }
+
 /* Sign-in pages */
 .auth-wrapper {
     background: radial-gradient(1200px 600px at 50% -10%, #e3f0e4 0%, var(--s2s-bg) 60%);
