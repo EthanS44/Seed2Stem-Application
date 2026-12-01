@@ -16,6 +16,11 @@ public interface BatchRecordEntryRepository extends JpaRepository<BatchRecordEnt
 
     List<BatchRecordEntry> findByBatchAndStatus(Batch batch, BatchEntryStatus status);
 
+    /** Every entry on a batch, whatever its status. */
+    List<BatchRecordEntry> findByBatch(Batch batch);
+
+    long countByBatch(Batch batch);
+
     /** Pending seeds/cloning entries are attached to a batch number, not a batch, until approval. */
     List<BatchRecordEntry> findByProposedBatchCodeAndBatchIsNullAndStatus(String code, BatchEntryStatus status);
 

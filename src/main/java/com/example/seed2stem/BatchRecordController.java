@@ -108,7 +108,23 @@ public class BatchRecordController {
         model.addAttribute("expectedTransfer", batch.getStartDate().plusDays(VEG_DAYS));
         model.addAttribute("expectedHarvest", totals.getFirstTransferDate() != null
                 ? totals.getFirstTransferDate().plusDays(FLOWER_DAYS) : null);
+        boolean developer = isDeveloper(session);
+        model.addAttribute("isDeveloper", developer);
+        if (developer) model.addAttribute("entryCount", batchRecordService.entryCountFor(batch));
         return "batch-record-detail";
+    }
+
+    /** Developers: delete a batch and its batch-record entries. */
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id, HttpSession session, RedirectAttributes flash) {
+        if (!isDeveloper(session)) return redirectFor(session);
+        try {
+            String code = batchRecordService.deleteBatch(id);
+            flash.addFlashAttribute("success", "Deleted " + code + ".");
+        } catch (BatchRecordException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+        }
+        return "redirect:/batch-records";
     }
 
     @GetMapping("/{id}/export.xlsx")

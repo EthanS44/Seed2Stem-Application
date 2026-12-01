@@ -19,9 +19,19 @@
                 <span class="pill ok" th:text="${totals.stage}">Vegetative</span>
             </div>
         </div>
-        <a th:href="@{/batch-records/{id}/export.xlsx(id=${batch.id})}" class="btn btn-outline-success btn-sm">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i>Download (.xlsx)
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a th:href="@{/batch-records/{id}/export.xlsx(id=${batch.id})}" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i>Download (.xlsx)
+            </a>
+            <form th:if="${isDeveloper}" th:action="@{/batch-records/{id}/delete(id=${batch.id})}" method="post" class="m-0"
+                  th:data-confirm="${'Delete ' + batch.batchCode + '?'
+                        + (entryCount > 0 ? ' Its ' + entryCount + (entryCount == 1 ? ' batch record entry' : ' batch record entries')
+                              + ' will be deleted too; the tasks stay in task history.' : '')
+                        + ' This cannot be undone.'}"
+                  onsubmit="return confirm(this.dataset.confirm);">
+                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Delete batch</button>
+            </form>
+        </div>
     </div>
 
     <div th:if="${success}" class="alert alert-success" role="alert" th:text="${success}"></div>

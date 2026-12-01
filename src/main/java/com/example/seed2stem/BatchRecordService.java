@@ -155,6 +155,24 @@ public class BatchRecordService {
         return BatchTotals.of(batch, entryRepo.findByBatchAndStatus(batch, BatchEntryStatus.APPROVED));
     }
 
+    /** Entries of any status on a batch: what a delete would remove along with it. */
+    public long entryCountFor(Batch batch) {
+        return entryRepo.countByBatch(batch);
+    }
+
+    /**
+     * Developers: deletes a batch and every batch-record entry on it (drafts, pending,
+     * approved, rejected). The task runs themselves stay in task history. Returns the code.
+     */
+    @Transactional
+    public String deleteBatch(Long id) {
+        Batch batch = batchRepo.findById(id)
+                .orElseThrow(() -> new BatchRecordException("Batch not found."));
+        entryRepo.deleteAll(entryRepo.findByBatch(batch));
+        batchRepo.delete(batch);
+        return batch.getBatchCode();
+    }
+
     /**
      * The batch's running log: approved lines plus lines still awaiting approval,
      * including seeds/cloning entries that will join this batch number.

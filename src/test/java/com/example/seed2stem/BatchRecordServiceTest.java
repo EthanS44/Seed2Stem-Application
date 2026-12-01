@@ -863,6 +863,26 @@ class BatchRecordServiceTest {
     }
 
     @Test
+    void deleteBatch_removesTheBatchAndAllItsEntries() {
+        Batch b = new Batch();
+        b.setBatchCode("261112-LPP-B2");
+        List<BatchRecordEntry> entries = List.of(new BatchRecordEntry(), new BatchRecordEntry());
+        when(batchRepo.findById(7L)).thenReturn(Optional.of(b));
+        when(entryRepo.findByBatch(b)).thenReturn(entries);
+
+        assertEquals("261112-LPP-B2", service.deleteBatch(7L));
+        verify(entryRepo).deleteAll(entries);
+        verify(batchRepo).delete(b);
+    }
+
+    @Test
+    void deleteBatch_unknownIdIsRefused() {
+        when(batchRepo.findById(9L)).thenReturn(Optional.empty());
+        assertThrows(BatchRecordException.class, () -> service.deleteBatch(9L));
+        verify(batchRepo, never()).delete(any());
+    }
+
+    @Test
     void addExistingBatch_rejectsWrongRoomForStageDuplicatesAndMissingWeight() {
         Variety lpp = new Variety("Lemon Pepper Punch", "LPP");
         lenient().when(varietyRepo.findByCode("LPP")).thenReturn(Optional.of(lpp));

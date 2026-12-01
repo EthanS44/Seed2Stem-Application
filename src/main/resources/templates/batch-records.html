@@ -18,6 +18,7 @@
     </div>
 
     <div th:if="${success}" class="alert alert-success" role="alert" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
 
     <!-- New batches waiting for a manager -->
     <div th:if="${!pendingNewBatches.isEmpty()}" class="s2s-panel mb-3">
