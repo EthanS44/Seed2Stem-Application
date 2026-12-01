@@ -53,7 +53,7 @@ public class DataLoader implements CommandLineRunner {
         // After the count check above, so a brand-new database still gets the inspections.
         seedBatchTasks();
         archiveRetiredTasks();
-        restoreWholePlantHarvestDescription();
+        updateSeededDescriptions();
     }
 
     /**
@@ -65,6 +65,10 @@ public class DataLoader implements CommandLineRunner {
     static final String HARVEST_DESCRIPTION =
             "Log plants cut down and their whole-plant wet weight, before any leaves or stems come off.";
     /** What the Harvest task said while harvest was split into tops and bottoms. */
+    static final String VEG_DESCRIPTION = "Log plants moved into a veg room (B3).";
+    /** What the Transfer to Veg task said before its last two sentences were dropped. */
+    static final String OLD_VEG_DESCRIPTION =
+            "Log plants moved into a veg room (B3). Veg comes before flowering but doesn't always happen. The batch moves to the room you choose once a manager approves.";
     static final String SPLIT_HARVEST_DESCRIPTION =
             "Harvest is done in two passes: tops first, then bottoms. Choose which, then log plants cut and the wet weight, before any leaves or stems come off. Plants count as harvested once their bottoms are in.";
 
@@ -73,8 +77,7 @@ public class DataLoader implements CommandLineRunner {
                 "Log incoming seeds. Creates a new batch (YYMMDD-VVV-Room).");
         seedBatchTask(BatchAction.CLONING, "Cloning",
                 "Log clones cut. The first entry of the day for a variety and room creates the batch; later entries that day join it.");
-        seedBatchTask(BatchAction.TRANSFER_TO_VEG, "Transfer to Veg",
-                "Log plants moved into a veg room (B3). Veg comes before flowering but doesn't always happen. The batch moves to the room you choose once a manager approves.");
+        seedBatchTask(BatchAction.TRANSFER_TO_VEG, "Transfer to Veg", VEG_DESCRIPTION);
         seedBatchTask(BatchAction.TRANSFER_TO_FLOWER, "Transfer to Flower",
                 "Log plants moved into a flowering room. Flowering starts here: lights 12 h on, 12 h off, nutrient cycle changes, about 3 months to harvest.");
         seedBatchTask(BatchAction.HARVEST, "Harvest",
@@ -104,15 +107,21 @@ public class DataLoader implements CommandLineRunner {
     }
 
     /**
-     * Harvest is whole plants again. The Harvest task's description is only seeded once, so
-     * swap the tops-and-bottoms wording back, unless someone has since written their own.
+     * Task descriptions are only seeded once, so when the wording changes, swap the old
+     * seeded text for the new one, unless someone has since written their own.
      */
-    private void restoreWholePlantHarvestDescription() {
-        for (Task t : taskRepo.findByBatchActionAndDeletedFalse(BatchAction.HARVEST)) {
-            if (SPLIT_HARVEST_DESCRIPTION.equals(t.getDescription())) {
-                t.setDescription(HARVEST_DESCRIPTION);
+    private void updateSeededDescriptions() {
+        // Harvest is whole plants again (it was tops then bottoms for a while).
+        updateDescription(BatchAction.HARVEST, SPLIT_HARVEST_DESCRIPTION, HARVEST_DESCRIPTION);
+        updateDescription(BatchAction.TRANSFER_TO_VEG, OLD_VEG_DESCRIPTION, VEG_DESCRIPTION);
+    }
+
+    private void updateDescription(BatchAction action, String oldText, String newText) {
+        for (Task t : taskRepo.findByBatchActionAndDeletedFalse(action)) {
+            if (oldText.equals(t.getDescription())) {
+                t.setDescription(newText);
                 taskRepo.save(t);
-                log.info("Updated Harvest task description for whole-plant harvest");
+                log.info("Updated {} task description", t.getTitle());
             }
         }
     }
