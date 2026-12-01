@@ -28,17 +28,23 @@ public class ChecklistRunController {
     private final ChecklistItemRepository itemRepo;
     private final ChecklistRunRepository runRepo;
     private final TaskPauseRepository taskPauseRepo;
+    private final BatchRecordService batchRecordService;
+    private final TimeEntryService timeEntryService;
 
     public ChecklistRunController(ChecklistRunService runService,
                                   TaskRepository taskRepo,
                                   ChecklistItemRepository itemRepo,
                                   ChecklistRunRepository runRepo,
-                                  TaskPauseRepository taskPauseRepo) {
+                                  TaskPauseRepository taskPauseRepo,
+                                  BatchRecordService batchRecordService,
+                                  TimeEntryService timeEntryService) {
         this.runService = runService;
         this.taskRepo = taskRepo;
         this.itemRepo = itemRepo;
         this.runRepo = runRepo;
         this.taskPauseRepo = taskPauseRepo;
+        this.batchRecordService = batchRecordService;
+        this.timeEntryService = timeEntryService;
     }
 
     @PostMapping("/submit")
@@ -106,7 +112,35 @@ public class ChecklistRunController {
             responses.add(resp);
         }
 
-        runService.submitWithResponses(runId, responses);
+        // Work is only turned in on the clock. Keep the answers so nothing is lost,
+        // then send them to clock in and come straight back to the task.
+        if (!timeEntryService.isClockedIn(user)) {
+            ChecklistRun run = runRepo.findById(runId).orElseThrow();
+            if (run.getStatus() == ChecklistRunStatus.IN_PROGRESS) {
+                runService.pauseByUser(runId, responses);
+                if (task.isBatchTask()) batchRecordService.saveDraft(task, run, params);
+            }
+            redirectAttributes.addFlashAttribute("error",
+                    "You're not clocked in. Your answers are saved; clock in to submit this task.");
+            return "redirect:/time-clock?next=/tasks/" + taskId + "/resume/" + runId;
+        }
+
+        if (task.isBatchTask()) {
+            ChecklistRun run = runRepo.findById(runId).orElseThrow();
+            batchRecordService.saveDraft(task, run, params);
+            try {
+                batchRecordService.submitRun(runId, responses);
+            } catch (BatchRecordException e) {
+                // Keep the checklist answers too, so the technician only fixes the batch field.
+                if (run.getStatus() == ChecklistRunStatus.IN_PROGRESS) {
+                    runService.pauseByUser(runId, responses);
+                }
+                redirectAttributes.addFlashAttribute("error", e.getMessage());
+                return "redirect:/tasks/" + taskId + "/resume/" + runId;
+            }
+        } else {
+            runService.submitWithResponses(runId, responses);
+        }
 
         // Close any open pause so timeline calc doesn't see it as still paused
         runRepo.findById(runId).ifPresent(run ->
@@ -179,6 +213,9 @@ public class ChecklistRunController {
         }
 
         runService.pauseByUser(runId, responses);
+        if (task.isBatchTask()) {
+            runRepo.findById(runId).ifPresent(run -> batchRecordService.saveDraft(task, run, params));
+        }
 
         // Record the pause — only if there isn't already one open (guard against double-submit)
         runRepo.findById(runId).ifPresent(run -> {
@@ -223,8 +260,15 @@ public class ChecklistRunController {
             return "redirect:/dashboard/task-dashboard";
         }
 
-        List<ChecklistItem> items = run.getTask().getChecklist().getItems();
         List<ChecklistResponse> responses = run.getResponses() != null ? run.getResponses() : List.of();
+        // Editing a task's checklist points the task at a new version; show the version this run answered.
+        Checklist answered = responses.stream()
+                .map(ChecklistResponse::getChecklistItem)
+                .filter(i -> i != null && i.getChecklist() != null)
+                .map(ChecklistItem::getChecklist)
+                .findFirst()
+                .orElse(run.getTask().getChecklist());
+        List<ChecklistItem> items = answered.getItems();
 
         // Use merge function to handle potential duplicate responses for the same item
         Map<Long, ChecklistResponse> responseMap = responses.stream()
@@ -234,20 +278,39 @@ public class ChecklistRunController {
                         r -> r,
                         (existing, replacement) -> replacement));
 
-        Map<Long, List<ChecklistResponse>> responsesByHeader = new LinkedHashMap<>();
-        ChecklistItem currentHeader = null;
-
+        // Group answers into the checklist's sections. Questions before the first header
+        // (checklists built without headers) get an untitled section instead of being dropped.
+        List<ReviewSection> sections = new ArrayList<>();
+        ReviewSection current = null;
         for (ChecklistItem item : items) {
             if (item.getItemType() == ChecklistItemType.HEADER) {
-                currentHeader = item;
-                responsesByHeader.put(item.getId(), new ArrayList<>());
-            } else if (currentHeader != null) {
-                ChecklistResponse r = responseMap.get(item.getId());
-                if (r != null) {
-                    responsesByHeader.get(currentHeader.getId()).add(r);
+                current = new ReviewSection(item.getText(), sections.size());
+                sections.add(current);
+                continue;
+            }
+            ChecklistResponse r = responseMap.get(item.getId());
+            if (r == null) continue;
+            if (current == null) {
+                current = new ReviewSection(null, sections.size());
+                sections.add(current);
+            }
+            current.responses.add(r);
+        }
+        sections.removeIf(sec -> sec.responses.isEmpty());
+
+        List<ChecklistResponse> failures = new ArrayList<>();
+        Map<Long, String> failureAnchors = new LinkedHashMap<>();
+        for (ReviewSection sec : sections) {
+            for (ChecklistResponse r : sec.responses) {
+                if (r.isFailed()) {
+                    failures.add(r);
+                    failureAnchors.put(r.getId(), sec.getAnchor());
                 }
             }
         }
+        long passFailChecks = responseMap.values().stream()
+                .filter(r -> r.getChecklistItem().getResponseType() == ChecklistResponseType.BOOLEAN_TEXT)
+                .count();
 
         // For IN_PROGRESS runs, expose the currently-open pause (if any) so the
         // review template can show the reason a tech is paused right now.
@@ -255,16 +318,21 @@ public class ChecklistRunController {
                 .findFirstByChecklistRunAndEndTimeIsNullOrderByStartTimeDesc(run)
                 .orElse(null);
 
+        boolean pending = run.getStatus() == ChecklistRunStatus.PENDING;
         model.addAttribute("run", run);
         model.addAttribute("task", run.getTask());
-        model.addAttribute("responsesByHeader", responsesByHeader);
-        model.addAttribute("headers", items.stream()
-                .filter(i -> i.getItemType() == ChecklistItemType.HEADER)
-                .toList()
-        );
+        model.addAttribute("sections", sections);
+        model.addAttribute("failures", failures);
+        model.addAttribute("failureAnchors", failureAnchors);
+        model.addAttribute("passFailChecks", passFailChecks);
         model.addAttribute("openPause", openPause);
         model.addAttribute("isInProgress", run.getStatus() == ChecklistRunStatus.IN_PROGRESS);
         model.addAttribute("hasAnyResponse", !responseMap.isEmpty());
+        model.addAttribute("batchEntry", batchRecordService.entryForRun(runId).orElse(null));
+        model.addAttribute("canDecide", pending && isManagerOrDev);
+        model.addAttribute("isOwnRun", isOwnRun);
+        model.addAttribute("canResubmit", isOwnRun && run.getStatus() == ChecklistRunStatus.REJECTED
+                && !run.getTask().isUserCreated());
 
         return "checklist-review-view";
     }
@@ -273,24 +341,59 @@ public class ChecklistRunController {
     public String approveChecklistRun(
             @PathVariable Long runId,
             @RequestParam("managerComments") String managerComments,
-            HttpSession session) {
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
+        if (!canReview(user)) return "redirect:/dashboard/home-dashboard";
 
-        runService.authorizeByManager(runId, user, managerComments);
+        // Through the batch service so the batch record and the run approve together.
+        try {
+            batchRecordService.approveRun(runId, user, managerComments);
+        } catch (BatchRecordException e) {
+            redirectAttributes.addFlashAttribute("error", "Can't approve: " + e.getMessage());
+            return "redirect:/checklist-runs/runs/" + runId;
+        }
         return "redirect:/dashboard/task-dashboard";
     }
 
     @PostMapping("/runs/{runId}/reject")
     public String rejectChecklistRun(
             @PathVariable Long runId,
-            @RequestParam("managerComments") String managerComments,
-            HttpSession session) {
+            @RequestParam(value = "managerComments", required = false) String managerComments,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
+        if (!canReview(user)) return "redirect:/dashboard/home-dashboard";
+        if (managerComments == null || managerComments.isBlank()) {
+            redirectAttributes.addFlashAttribute("error", "Add a comment saying what needs fixing before sending it back.");
+            return "redirect:/checklist-runs/runs/" + runId;
+        }
 
-        runService.rejectByManager(runId, user, managerComments);
+        batchRecordService.rejectRun(runId, user, managerComments.trim());
         return "redirect:/dashboard/task-dashboard";
+    }
+
+    private static boolean canReview(User user) {
+        return user.getAccountType() == AccountType.MANAGER || user.getAccountType() == AccountType.DEVELOPER;
+    }
+
+    /** One header's answers on the review page. */
+    public static class ReviewSection {
+        private final String title;
+        private final int index;
+        private final List<ChecklistResponse> responses = new ArrayList<>();
+
+        ReviewSection(String title, int index) {
+            this.title = title;
+            this.index = index;
+        }
+
+        public String getTitle() { return title; }
+        public List<ChecklistResponse> getResponses() { return responses; }
+        public String getAnchor() { return "section-" + index; }
+        public long getFailCount() { return responses.stream().filter(ChecklistResponse::isFailed).count(); }
     }
 
     @GetMapping("/pending")

@@ -28,4 +28,6 @@ public interface TimeEntryRepository extends JpaRepository<TimeEntry, Long> {
 
     @Query("SELECT t FROM TimeEntry t WHERE t.clockOutTime IS NULL AND t.date < :today")
     List<TimeEntry> findStaleEntries(@Param("today") LocalDate today);
+
+    long countByUser(User user);
 }

@@ -2,7 +2,10 @@ package com.example.seed2stem;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.mindrot.jbcrypt.BCrypt;
 import org.slf4j.Logger;
@@ -38,6 +41,7 @@ public class DataLoader implements CommandLineRunner {
     @Transactional
     public void run(String... args) throws Exception {
         migrateCheckConstraints();
+        dropBatchEnumCheckConstraints();
         seedAdminIfMissing();
 
         // Only seed tasks if none exist yet
@@ -45,6 +49,99 @@ public class DataLoader implements CommandLineRunner {
             createAMProductionAreaInspection();
             createPMProductionAreaInspection();
         }
+
+        // After the count check above, so a brand-new database still gets the inspections.
+        seedBatchTasks();
+        archiveRetiredTasks();
+        updateSeededDescriptions();
+    }
+
+    /**
+     * Seeds one standard task per batch record action (Receive Seeds through
+     * Destruction). Skips any action that already has a task, archived ones
+     * included, so archiving a seeded task keeps it gone. The batch inputs come
+     * from the action, so these checklists start with no extra questions.
+     */
+    static final String HARVEST_DESCRIPTION =
+            "Log plants cut down and their whole-plant wet weight, before any leaves or stems come off.";
+    /** What the Harvest task said while harvest was split into tops and bottoms. */
+    static final String VEG_DESCRIPTION = "Log plants moved into a veg room (B3).";
+    /** What the Transfer to Veg task said before its last two sentences were dropped. */
+    static final String OLD_VEG_DESCRIPTION =
+            "Log plants moved into a veg room (B3). Veg comes before flowering but doesn't always happen. The batch moves to the room you choose once a manager approves.";
+    static final String SPLIT_HARVEST_DESCRIPTION =
+            "Harvest is done in two passes: tops first, then bottoms. Choose which, then log plants cut and the wet weight, before any leaves or stems come off. Plants count as harvested once their bottoms are in.";
+
+    private void seedBatchTasks() {
+        seedBatchTask(BatchAction.RECEIVE_SEEDS, "Receive Seeds",
+                "Log incoming seeds. Creates a new batch (YYMMDD-VVV-Room).");
+        seedBatchTask(BatchAction.CLONING, "Cloning",
+                "Log clones cut. The first entry of the day for a variety and room creates the batch; later entries that day join it.");
+        seedBatchTask(BatchAction.TRANSFER_TO_VEG, "Transfer to Veg", VEG_DESCRIPTION);
+        seedBatchTask(BatchAction.TRANSFER_TO_FLOWER, "Transfer to Flower",
+                "Log plants moved into a flowering room. Flowering starts here: lights 12 h on, 12 h off, nutrient cycle changes, about 3 months to harvest.");
+        seedBatchTask(BatchAction.HARVEST, "Harvest",
+                HARVEST_DESCRIPTION);
+        seedBatchTask(BatchAction.DEBUCK_DESTEM, "Debucking and Destemming",
+                "Log the weight of fan leaves and stems removed, weighed together.");
+        seedBatchTask(BatchAction.TRIMMING, "Trimming",
+                "Log trim (sugar leaf) weight before it is declared waste, and the flower trimmed. Flower trimmed is the batch's final dried flower weight.");
+        seedBatchTask(BatchAction.DESTRUCTION, "Destruction",
+                "Log material destroyed, with method and witness. You can't destroy more than was recorded.");
+    }
+
+    /**
+     * Tasks whose batch action is retired (Weigh Dried Flower: the dried weight now comes
+     * from flower trimmed; Clean and Change Filters: filter changes aren't tracked) are
+     * archived so they can't be started again. Their past runs and records stay as they are.
+     */
+    private void archiveRetiredTasks() {
+        for (BatchAction action : BatchAction.values()) {
+            if (!action.isRetired()) continue;
+            for (Task t : taskRepo.findByBatchActionAndDeletedFalse(action)) {
+                t.setDeleted(true);
+                taskRepo.save(t);
+                log.info("Archived retired task: {}", t.getTitle());
+            }
+        }
+    }
+
+    /**
+     * Task descriptions are only seeded once, so when the wording changes, swap the old
+     * seeded text for the new one, unless someone has since written their own.
+     */
+    private void updateSeededDescriptions() {
+        // Harvest is whole plants again (it was tops then bottoms for a while).
+        updateDescription(BatchAction.HARVEST, SPLIT_HARVEST_DESCRIPTION, HARVEST_DESCRIPTION);
+        updateDescription(BatchAction.TRANSFER_TO_VEG, OLD_VEG_DESCRIPTION, VEG_DESCRIPTION);
+    }
+
+    private void updateDescription(BatchAction action, String oldText, String newText) {
+        for (Task t : taskRepo.findByBatchActionAndDeletedFalse(action)) {
+            if (oldText.equals(t.getDescription())) {
+                t.setDescription(newText);
+                taskRepo.save(t);
+                log.info("Updated {} task description", t.getTitle());
+            }
+        }
+    }
+
+    private void seedBatchTask(BatchAction action, String title, String description) {
+        if (taskRepo.existsByBatchAction(action)) return;
+
+        Checklist checklist = new Checklist();
+        checklist.setName(title);
+        checklist.setVersion(1);
+
+        Task task = new Task();
+        task.setTitle(title);
+        task.setDescription(description);
+        task.setChecklist(checklist);
+        task.setBatchAction(action);
+
+        checklistRepo.save(checklist);
+        taskRepo.save(task);
+        log.info("Seeded batch task: {}", title);
     }
 
     /**
@@ -79,6 +176,41 @@ public class DataLoader implements CommandLineRunner {
                 AccountType.DEVELOPER);
         userRepo.save(admin);
         log.info("Seeded initial developer account: {}", normalized);
+    }
+
+    /**
+     * Older databases have CHECK constraints pinning the batch enum columns to the
+     * values that existed when they were created (e.g. task_batch_action_check), so
+     * new values like TRANSFER_TO_VEG, B3 or DRY_FLOWER are rejected and startup
+     * fails. These columns are plain varchar and the app validates them, so drop any
+     * such constraint, whatever it's called. Postgres only; skipped elsewhere.
+     */
+    private void dropBatchEnumCheckConstraints() {
+        String find = "SELECT rel.relname, con.conname, pg_get_constraintdef(con.oid) "
+                + "FROM pg_constraint con JOIN pg_class rel ON rel.oid = con.conrelid "
+                + "WHERE con.contype = 'c' AND rel.relname IN ('task', 'batch_record_entry', 'grow_batch')";
+        String[] enumColumns = {"batch_action", "action", "room", "material", "harvest_part", "filter_work", "source", "status"};
+        try (Connection conn = dataSource.getConnection();
+             Statement stmt = conn.createStatement()) {
+            List<String[]> toDrop = new ArrayList<>();
+            try (ResultSet rs = stmt.executeQuery(find)) {
+                while (rs.next()) {
+                    String def = rs.getString(3).toLowerCase();
+                    for (String col : enumColumns) {
+                        if (def.matches(".*\\b" + col + "\\b.*")) {
+                            toDrop.add(new String[] {rs.getString(1), rs.getString(2)});
+                            break;
+                        }
+                    }
+                }
+            }
+            for (String[] c : toDrop) {
+                stmt.execute("ALTER TABLE " + c[0] + " DROP CONSTRAINT IF EXISTS \"" + c[1] + "\"");
+                log.info("Dropped check constraint {} on {}", c[1], c[0]);
+            }
+        } catch (Exception e) {
+            log.info("Batch enum check constraint cleanup skipped: {}", e.getMessage());
+        }
     }
 
     private void migrateCheckConstraints() {

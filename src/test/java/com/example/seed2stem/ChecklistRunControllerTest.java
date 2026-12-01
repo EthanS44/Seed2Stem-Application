@@ -40,6 +40,12 @@ class ChecklistRunControllerTest {
     @Mock
     private TaskPauseRepository taskPauseRepo;
 
+    @Mock
+    private BatchRecordService batchRecordService;
+
+    @Mock
+    private TimeEntryService timeEntryService;
+
     @InjectMocks
     private ChecklistRunController controller;
 
@@ -70,6 +76,33 @@ class ChecklistRunControllerTest {
         run.setCompletedBy(techUser);
         run.setTask(task);
         run.setStartTime(LocalDateTime.now());
+
+        // Most tests run on the clock; the clock-rule test below overrides this.
+        lenient().when(timeEntryService.isClockedIn(any())).thenReturn(true);
+    }
+
+    @Test
+    void submitChecklist_notClockedIn_savesAnswersAndSendsToTimeClock() {
+        session.setAttribute("loggedInUser", techUser);
+        ChecklistItem item = new ChecklistItem();
+        item.setId(10L);
+        item.setItemType(ChecklistItemType.QUESTION);
+        item.setResponseType(ChecklistResponseType.TEXT);
+        when(taskRepo.findById(1L)).thenReturn(Optional.of(task));
+        when(itemRepo.findByChecklistIdOrderByDisplayOrder(1L)).thenReturn(List.of(item));
+        when(runRepo.findById(1L)).thenReturn(Optional.of(run));
+        when(timeEntryService.isClockedIn(techUser)).thenReturn(false);
+
+        MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
+        params.add("text_10", "Looks good");
+        var redirect = new RedirectAttributesModelMap();
+
+        String result = controller.submitChecklist(1L, 1L, params, session, redirect);
+
+        assertEquals("redirect:/time-clock?next=/tasks/1/resume/1", result);
+        verify(runService).pauseByUser(eq(1L), anyList());
+        verify(runService, never()).submitWithResponses(any(), anyList());
+        assertNotNull(redirect.getFlashAttributes().get("error"));
     }
 
     // --- submitChecklist ---
@@ -498,44 +531,90 @@ class ChecklistRunControllerTest {
         assertEquals("checklist-review-view", result);
         assertNotNull(model.getAttribute("run"));
         assertNotNull(model.getAttribute("task"));
-        assertNotNull(model.getAttribute("responsesByHeader"));
-        assertNotNull(model.getAttribute("headers"));
+        assertNotNull(model.getAttribute("sections"));
+        assertNotNull(model.getAttribute("failures"));
+        assertEquals(true, model.getAttribute("canDecide")); // manager viewing a pending run
     }
 
     // --- approveChecklistRun ---
 
     @Test
     void approveChecklistRun_noUser_redirectsToLogin() {
-        String result = controller.approveChecklistRun(1L, "Good", session);
+        String result = controller.approveChecklistRun(1L, "Good", session, new RedirectAttributesModelMap());
         assertEquals("redirect:/auth/login", result);
     }
 
     @Test
     void approveChecklistRun_manager_approvesAndRedirects() {
         session.setAttribute("loggedInUser", managerUser);
-        when(runService.authorizeByManager(1L, managerUser, "Approved")).thenReturn(run);
+        when(batchRecordService.approveRun(1L, managerUser, "Approved")).thenReturn(run);
 
-        String result = controller.approveChecklistRun(1L, "Approved", session);
+        String result = controller.approveChecklistRun(1L, "Approved", session, new RedirectAttributesModelMap());
         assertEquals("redirect:/dashboard/task-dashboard", result);
-        verify(runService).authorizeByManager(1L, managerUser, "Approved");
+        verify(batchRecordService).approveRun(1L, managerUser, "Approved");
+    }
+
+    @Test
+    void approveChecklistRun_batchRuleFails_returnsToReviewWithError() {
+        session.setAttribute("loggedInUser", managerUser);
+        when(batchRecordService.approveRun(1L, managerUser, "ok"))
+                .thenThrow(new BatchRecordException("Only 2.000 kg of stems is on hand for 261008-ABC-B1."));
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        String result = controller.approveChecklistRun(1L, "ok", session, redirect);
+
+        assertEquals("redirect:/checklist-runs/runs/1", result);
+        assertTrue(String.valueOf(redirect.getFlashAttributes().get("error")).contains("stems is on hand"));
     }
 
     // --- rejectChecklistRun ---
 
     @Test
     void rejectChecklistRun_noUser_redirectsToLogin() {
-        String result = controller.rejectChecklistRun(1L, "Redo", session);
+        String result = controller.rejectChecklistRun(1L, "Redo", session, new RedirectAttributesModelMap());
         assertEquals("redirect:/auth/login", result);
     }
 
     @Test
     void rejectChecklistRun_manager_rejectsAndRedirects() {
         session.setAttribute("loggedInUser", managerUser);
-        when(runService.rejectByManager(1L, managerUser, "Redo section 3")).thenReturn(run);
+        when(batchRecordService.rejectRun(1L, managerUser, "Redo section 3")).thenReturn(run);
 
-        String result = controller.rejectChecklistRun(1L, "Redo section 3", session);
+        String result = controller.rejectChecklistRun(1L, "Redo section 3", session, new RedirectAttributesModelMap());
         assertEquals("redirect:/dashboard/task-dashboard", result);
-        verify(runService).rejectByManager(1L, managerUser, "Redo section 3");
+        verify(batchRecordService).rejectRun(1L, managerUser, "Redo section 3");
+    }
+
+    @Test
+    void rejectChecklistRun_blankComment_returnsToReviewWithError() {
+        session.setAttribute("loggedInUser", managerUser);
+        RedirectAttributesModelMap redirect = new RedirectAttributesModelMap();
+
+        String result = controller.rejectChecklistRun(1L, "  ", session, redirect);
+
+        assertEquals("redirect:/checklist-runs/runs/1", result);
+        assertNotNull(redirect.getFlashAttributes().get("error"));
+        verify(batchRecordService, never()).rejectRun(any(), any(), any());
+    }
+
+    @Test
+    void approveChecklistRun_technician_isBlocked() {
+        session.setAttribute("loggedInUser", techUser);
+
+        String result = controller.approveChecklistRun(1L, "self-approve", session, new RedirectAttributesModelMap());
+
+        assertEquals("redirect:/dashboard/home-dashboard", result);
+        verify(batchRecordService, never()).approveRun(any(), any(), any());
+    }
+
+    @Test
+    void rejectChecklistRun_technician_isBlocked() {
+        session.setAttribute("loggedInUser", techUser);
+
+        String result = controller.rejectChecklistRun(1L, "nope", session, new RedirectAttributesModelMap());
+
+        assertEquals("redirect:/dashboard/home-dashboard", result);
+        verify(batchRecordService, never()).rejectRun(any(), any(), any());
     }
 
     // --- getPendingChecklists ---

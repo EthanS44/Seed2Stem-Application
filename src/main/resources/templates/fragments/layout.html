@@ -25,7 +25,10 @@
     </button>
     <!-- Brand shows on all sizes. On phones it shrinks to 1rem (see style.css
          mobile media query) so hamburger + brand + logo all fit on one row. -->
-    <span class="navbar-brand mb-0">Triton Cannabis Group</span>
+    <span class="topbar-title">
+        <span class="navbar-brand mb-0">Triton Cannabis Group</span>
+        <span class="app-version" th:text="${@appInfo.label}" title="App version">v1.0.0</span>
+    </span>
     <img th:src="@{/Seed2Stem_Logo.png}" alt="Seed2Stem" class="topbar-logo">
 </nav>
 
@@ -68,11 +71,26 @@
         </li>
         <li class="sidebar-heading" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() != 'TECHNICIAN'}">Management</li>
         <li class="nav-item" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() != 'TECHNICIAN'}">
+            <a class="nav-link" th:href="@{/batch-records}">
+                <i class="bi bi-journal-text me-2"></i> Batch Records
+            </a>
+        </li>
+        <li class="nav-item" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() != 'TECHNICIAN'}">
+            <a class="nav-link" th:href="@{/payroll}">
+                <i class="bi bi-cash-stack me-2"></i> Payroll
+            </a>
+        </li>
+        <li class="nav-item" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() != 'TECHNICIAN'}">
             <a class="nav-link" th:href="@{/technicians}">
                 <i class="bi bi-people me-2"></i> Technicians
             </a>
         </li>
         <li class="sidebar-heading" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() == 'DEVELOPER'}">Developer</li>
+        <li class="nav-item" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() == 'DEVELOPER'}">
+            <a class="nav-link" th:href="@{/developer/admin}">
+                <i class="bi bi-shield-lock me-2"></i> Admin
+            </a>
+        </li>
         <li class="nav-item" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() == 'DEVELOPER'}">
             <a class="nav-link" th:href="@{/developer/user-created-tasks}">
                 <i class="bi bi-pencil-square me-2"></i> User Created Tasks
@@ -125,6 +143,204 @@
 <!-- ===== SCRIPTS FRAGMENT ===== -->
 <div th:fragment="scripts">
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Search boxes for lists: <input data-filter="#list"> hides the list's [data-filter-item]
+        // rows that don't contain every typed word, and shows its [data-filter-empty] when none match.
+        document.querySelectorAll('input[data-filter]').forEach(function (input) {
+            var list = document.querySelector(input.dataset.filter);
+            if (!list) return;
+            var empty = list.querySelector('[data-filter-empty]');
+            input.addEventListener('input', function () {
+                var words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+                var shown = 0;
+                list.querySelectorAll('[data-filter-item]').forEach(function (row) {
+                    var text = (row.dataset.filterItem || row.textContent).toLowerCase();
+                    var match = words.every(function (w) { return text.indexOf(w) !== -1; });
+                    row.classList.toggle('d-none', !match);
+                    if (match) shown++;
+                });
+                if (empty) empty.hidden = shown > 0;
+            });
+        });
+
+        // Phones: every list section becomes a dropdown so pages need less scrolling.
+        // Sections marked data-mobile-open start open (if none are, the first one does);
+        // each viewer's open/closed choices are remembered per page in this browser.
+        (function () {
+            if (!window.matchMedia || !window.matchMedia('(max-width: 767.98px)').matches) return;
+            var panels = Array.prototype.filter.call(document.querySelectorAll('.s2s-panel'), function (p) {
+                var head = p.firstElementChild;
+                return head && head.classList.contains('panel-head') && !p.hasAttribute('data-no-collapse');
+            });
+            if (panels.length < 2) return;   // a page with one section has nothing to fold away
+
+            var key = 's2s-sections:' + location.pathname;
+            var saved = {};
+            try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { saved = {}; }
+            var anyMarked = panels.some(function (p) { return p.hasAttribute('data-mobile-open'); });
+
+            function setOpen(p, open) {
+                p.classList.toggle('closed', !open);
+                p.firstElementChild.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            panels.forEach(function (p, i) {
+                var head = p.firstElementChild;
+                var body = document.createElement('div');
+                body.className = 'panel-body';
+                while (head.nextSibling) body.appendChild(head.nextSibling);
+                p.appendChild(body);
+
+                var id = p.id || ('section-' + i);
+                body.id = id + '-body';
+                p.classList.add('collapsible');
+                head.setAttribute('role', 'button');
+                head.setAttribute('tabindex', '0');
+                head.setAttribute('aria-controls', body.id);
+
+                // Show how many rows a closed section holds when its header has no count of its own.
+                var rows = body.querySelectorAll('.s2s-row').length;
+                if (rows > 0 && !head.querySelector('.pill, .count')) {
+                    var n = document.createElement('span');
+                    n.className = 'panel-count';
+                    n.textContent = rows;
+                    head.appendChild(n);
+                }
+                var chev = document.createElement('i');
+                chev.className = 'bi bi-chevron-down panel-chevron';
+                chev.setAttribute('aria-hidden', 'true');
+                head.appendChild(chev);
+
+                var open = Object.prototype.hasOwnProperty.call(saved, id) ? saved[id]
+                    : (anyMarked ? p.hasAttribute('data-mobile-open') : i === 0);
+                setOpen(p, open);
+
+                function toggle() {
+                    var nowOpen = p.classList.contains('closed');
+                    setOpen(p, nowOpen);
+                    saved[id] = nowOpen;
+                    try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) { /* not saved; fine */ }
+                }
+                head.addEventListener('click', function (e) {
+                    if (e.target.closest('a, button, input, select, textarea, form')) return;
+                    toggle();
+                });
+                head.addEventListener('keydown', function (e) {
+                    if (e.target !== head || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    toggle();
+                });
+            });
+
+            // A link to something inside a closed section (e.g. #to-check) opens it.
+            function openForHash() {
+                if (!location.hash) return;
+                var target;
+                try { target = document.querySelector(location.hash); } catch (e) { return; }
+                if (!target) return;
+                var p = target.closest('.s2s-panel.collapsible') || target.querySelector('.s2s-panel.collapsible');
+                if (p && p.classList.contains('closed')) setOpen(p, true);
+            }
+            openForHash();
+            window.addEventListener('hashchange', openForHash);
+        })();
+
+        // Desktop dashboards and Tasks page: drag the bar between two sections stacked in a
+        // column to give one more room. Splits are kept per page in this browser; double-click
+        // a bar to reset it. Only on screens where the page fits one screen (see style.css).
+        (function () {
+            var layout = document.querySelector('.dash-page .dash-layout');
+            if (!layout || !window.matchMedia) return;
+            var fit = window.matchMedia('(min-width: 992px) and (min-height: 600px)');
+            var key = 's2s-split:' + location.pathname;
+            var saved = {};
+            try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { saved = {}; }
+            function save() { try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) { /* fine */ } }
+
+            function items(col) {
+                return Array.prototype.filter.call(col.children, function (c) { return c.classList.contains('dash-item'); });
+            }
+            function setGrows(col, grows) {
+                items(col).forEach(function (it, i) {
+                    if (grows) { it.classList.add('sized'); it.style.setProperty('--grow', grows[i]); }
+                    else { it.classList.remove('sized'); it.style.removeProperty('--grow'); }
+                });
+            }
+
+            function setup() {
+                layout.querySelectorAll('.dash-resizer').forEach(function (r) { r.remove(); });
+                var cols = layout.querySelectorAll(':scope > .dash-main, :scope > .dash-side');
+                cols.forEach(function (col, ci) {
+                    var list = items(col);
+                    var colKey = 'c' + ci;
+                    // Only real stacked columns (grid layouts flatten some columns away).
+                    var stacked = fit.matches && getComputedStyle(col).display === 'flex' && list.length > 1;
+                    if (!stacked) { setGrows(col, null); return; }
+                    var g = saved[colKey];
+                    setGrows(col, g && g.length === list.length ? g : null);
+
+                    for (var i = 0; i < list.length - 1; i++) {
+                        (function (above, below) {
+                            var bar = document.createElement('div');
+                            bar.className = 'dash-resizer';
+                            bar.setAttribute('role', 'separator');
+                            bar.setAttribute('aria-orientation', 'horizontal');
+                            bar.setAttribute('aria-label', 'Drag to resize sections');
+                            bar.setAttribute('title', 'Drag to resize · double-click to reset');
+                            bar.tabIndex = 0;
+                            above.insertAdjacentElement('afterend', bar);
+
+                            var MIN = 124;   // a section never shrinks below its header plus a row
+                            function heights() { return items(col).map(function (it) { return it.getBoundingClientRect().height; }); }
+                            function apply(hs) { setGrows(col, hs); saved[colKey] = hs.map(function (h) { return Math.round(h); }); }
+                            function moveBy(hs, dy) {
+                                var a = list.indexOf(above), b = list.indexOf(below);
+                                var pair = hs[a] + hs[b];
+                                var na = Math.max(MIN, Math.min(pair - MIN, hs[a] + dy));
+                                hs[a] = na; hs[b] = pair - na;
+                                apply(hs);
+                            }
+
+                            bar.addEventListener('pointerdown', function (e) {
+                                e.preventDefault();
+                                var startY = e.clientY, start = heights();
+                                bar.setPointerCapture(e.pointerId);
+                                bar.classList.add('dragging');
+                                document.body.classList.add('dash-resizing');
+                                function move(ev) { moveBy(start.slice(), ev.clientY - startY); }
+                                function up() {
+                                    bar.classList.remove('dragging');
+                                    document.body.classList.remove('dash-resizing');
+                                    bar.removeEventListener('pointermove', move);
+                                    bar.removeEventListener('pointerup', up);
+                                    bar.removeEventListener('pointercancel', up);
+                                    save();
+                                }
+                                bar.addEventListener('pointermove', move);
+                                bar.addEventListener('pointerup', up);
+                                bar.addEventListener('pointercancel', up);
+                            });
+                            bar.addEventListener('keydown', function (e) {
+                                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                                e.preventDefault();
+                                moveBy(heights(), e.key === 'ArrowUp' ? -40 : 40);
+                                save();
+                            });
+                            bar.addEventListener('dblclick', function () {
+                                delete saved[colKey];
+                                save();
+                                setGrows(col, null);
+                            });
+                        })(list[i], list[i + 1]);
+                    }
+                });
+            }
+
+            setup();
+            var t;
+            window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(setup, 150); });
+        })();
+    </script>
 </div>
 
 </html>

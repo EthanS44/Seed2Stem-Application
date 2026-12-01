@@ -1,35 +1,53 @@
 package com.example.seed2stem;
 
 import jakarta.servlet.http.HttpSession;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Controller
 @RequestMapping("/dashboard")
 public class DashboardController {
 
+    /** How many of a user's submitted tasks the Tasks page lists. */
+    static final int SUBMITTED_SHOWN = 50;
+
     private final TaskRepository taskRepo;
     private final ChecklistRunService checklistRunService;
     private final UserRepository userRepo;
     private final TimeEntryService timeEntryService;
     private final TaskPauseRepository taskPauseRepository;
+    private final ChecklistRunRepository runRepo;
+    private final NotificationService notificationService;
 
     public DashboardController(TaskRepository taskRepo,
                                ChecklistRunService checklistRunService,
                                UserRepository userRepo,
                                TimeEntryService timeEntryService,
-                               TaskPauseRepository taskPauseRepository) {
+                               TaskPauseRepository taskPauseRepository,
+                               ChecklistRunRepository runRepo,
+                               NotificationService notificationService) {
         this.taskRepo = taskRepo;
         this.checklistRunService = checklistRunService;
         this.userRepo = userRepo;
         this.timeEntryService = timeEntryService;
         this.taskPauseRepository = taskPauseRepository;
+        this.runRepo = runRepo;
+        this.notificationService = notificationService;
     }
 
     @GetMapping("/home-dashboard")
@@ -50,11 +68,20 @@ public class DashboardController {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
 
-        // The tech's own count of tasks they're currently working on
-        // (in-progress checklist runs). Used for the "Active Tasks" tile.
-        int activeTaskCount = checklistRunService.getActiveRunsForUser(user).size();
-        model.addAttribute("activeTaskCount", activeTaskCount);
-        model.addAttribute("clockedIn", timeEntryService.isClockedIn(user));
+        List<ChecklistRun> activeRuns = checklistRunService.getActiveRunsForUser(user);
+        Optional<TimeEntry> shift = timeEntryService.getActiveEntry(user);
+
+        addGreeting(model, user);
+        model.addAttribute("activeRuns", activeRuns);
+        model.addAttribute("activeTaskCount", activeRuns.size());
+        model.addAttribute("pausedRunIds", new HashSet<>(taskPauseRepository.findRunIdsWithOpenPause()));
+        model.addAttribute("awaitingCount", runRepo.countByCompletedByAndStatus(user, ChecklistRunStatus.PENDING));
+        model.addAttribute("recentRuns", runRepo.findRecentSubmittedByUser(user, PageRequest.of(0, 5)));
+        model.addAttribute("notifications", notificationService.forUser(user));
+        model.addAttribute("availableTasks", taskRepo.findByUserCreatedFalseAndDeletedFalseOrderByTitleAsc());
+        model.addAttribute("clockedIn", shift.isPresent());
+        model.addAttribute("shiftStart", shift.map(TimeEntry::getClockInTime).orElse(null));
+        model.addAttribute("hoursThisWeek", hoursThisWeek(user, shift.orElse(null)));
         return "technician-dashboard";
     }
 
@@ -63,13 +90,8 @@ public class DashboardController {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
 
-        // "All Active Tasks" = every in-progress checklist run across all techs
-        int allActiveTaskCount = checklistRunService.getAllActiveRuns().size();
-
-        model.addAttribute("pendingCount", checklistRunService.getPendingChecklists().size());
-        model.addAttribute("allActiveTaskCount", allActiveTaskCount);
-        model.addAttribute("clockedInCount", timeEntryService.countClockedIn());
-        return "manager-dashboard";
+        addStaffDashboard(model, user);
+        return "staff-dashboard";
     }
 
     @GetMapping("/developer-dashboard")
@@ -77,13 +99,49 @@ public class DashboardController {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
 
-        // "All Active Tasks" = every in-progress checklist run across all techs
-        int allActiveTaskCount = checklistRunService.getAllActiveRuns().size();
+        addStaffDashboard(model, user);
+        return "staff-dashboard";
+    }
 
-        model.addAttribute("pendingCount", checklistRunService.getPendingChecklists().size());
-        model.addAttribute("allActiveTaskCount", allActiveTaskCount);
-        model.addAttribute("clockedInCount", timeEntryService.countClockedIn());
-        return "developer-dashboard";
+    /** Shared by the manager and developer dashboards: what needs attention right now. */
+    private void addStaffDashboard(Model model, User user) {
+        // Oldest first, so whatever has waited longest is at the top.
+        List<ChecklistRun> pending = checklistRunService.getPendingChecklists().stream()
+                .sorted(Comparator.comparing(ChecklistRun::getEndTime, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        List<ChecklistRun> active = checklistRunService.getAllActiveRuns();
+        List<TimeEntry> onTheClock = timeEntryService.getAllActiveEntries();
+
+        addGreeting(model, user);
+        model.addAttribute("notifications", notificationService.forUser(user));
+        model.addAttribute("isDeveloper", user.getAccountType() == AccountType.DEVELOPER);
+        model.addAttribute("pendingRuns", pending);
+        model.addAttribute("pendingCount", pending.size());
+        model.addAttribute("activeRuns", active);
+        model.addAttribute("allActiveTaskCount", active.size());
+        model.addAttribute("pausedRunIds", new HashSet<>(taskPauseRepository.findRunIdsWithOpenPause()));
+        model.addAttribute("onTheClock", onTheClock);
+        model.addAttribute("clockedInCount", (long) onTheClock.size());
+    }
+
+    private static void addGreeting(Model model, User user) {
+        int hour = LocalTime.now().getHour();
+        String part = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+        model.addAttribute("greeting", part + ", " + user.getFirstName());
+        model.addAttribute("today", LocalDate.now());
+    }
+
+    /** Completed shifts since Monday plus the open shift so far, to one decimal. */
+    private double hoursThisWeek(User user, TimeEntry openShift) {
+        LocalDate monday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        double hours = timeEntryService.getEntriesForDateRange(user, monday, LocalDate.now()).stream()
+                .filter(e -> e.getTotalHours() != null)
+                .mapToDouble(TimeEntry::getTotalHours)
+                .sum();
+        if (openShift != null && openShift.getClockInTime() != null) {
+            hours += Duration.between(openShift.getClockInTime(), LocalDateTime.now()).toMinutes() / 60.0;
+        }
+        return Math.round(hours * 10) / 10.0;
     }
 
     @GetMapping("/task-dashboard")
@@ -105,14 +163,18 @@ public class DashboardController {
                 : checklistRunService.getActiveRunsForUser(user);
         model.addAttribute("activeTasks", activeTasks);
 
-        // For the manager/developer view, mark which runs are currently paused
-        // so the row can show a "Paused" badge.
-        Set<Long> pausedRunIds = isManager
-                ? new HashSet<>(taskPauseRepository.findRunIdsWithOpenPause())
-                : Set.of();
-        model.addAttribute("pausedRunIds", pausedRunIds);
+        // Mark which runs are currently paused so the row can show a "Paused" pill.
+        model.addAttribute("pausedRunIds", new HashSet<>(taskPauseRepository.findRunIdsWithOpenPause()));
+
+        // The user's own submitted tasks with their approval status.
+        List<ChecklistRun> submitted = runRepo.findRecentSubmittedByUser(user, PageRequest.of(0, SUBMITTED_SHOWN));
+        model.addAttribute("submittedRuns", submitted);
+        model.addAttribute("submittedPending", submitted.stream().filter(r -> r.getStatus() == ChecklistRunStatus.PENDING).count());
+        model.addAttribute("submittedApproved", submitted.stream().filter(r -> r.getStatus() == ChecklistRunStatus.APPROVED).count());
+        model.addAttribute("submittedRejected", submitted.stream().filter(r -> r.getStatus() == ChecklistRunStatus.REJECTED).count());
 
         model.addAttribute("isManager", isManager);
+        model.addAttribute("clockedIn", timeEntryService.isClockedIn(user));
         if (isManager) {
             model.addAttribute("pendingRuns", checklistRunService.getPendingChecklists());
         }

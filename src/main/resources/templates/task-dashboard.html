@@ -6,159 +6,138 @@
 <nav th:replace="~{fragments/layout :: topbar}"></nav>
 <nav th:replace="~{fragments/layout :: sidebar}"></nav>
 
-<main class="s2s-content">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h4 class="mb-0">Task Dashboard</h4>
-        <a th:href="@{/tasks/create}" class="btn btn-success">
+<main class="s2s-content dash-page">
+    <div class="page-head">
+        <div>
+            <h4>Tasks</h4>
+            <div class="sub">Start a task, pick up where you left off<span th:if="${isManager}">, or review submissions</span>.</div>
+        </div>
+        <a th:href="@{/tasks/create}" class="btn btn-s2s btn-sm">
             <i class="bi bi-plus-circle me-1"></i> Create Task
         </a>
     </div>
 
-    <div class="row g-4">
-        <!-- Active Tasks -->
-        <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-play-circle me-2"></i>Active Tasks
-                        <span th:if="${!#lists.isEmpty(activeTasks)}"
-                              class="badge bg-info ms-2"
-                              th:text="${#lists.size(activeTasks)}"></span>
-                    </h5>
-                </div>
-                <div class="list-group list-group-flush">
-                    <!-- Technician view: own active runs as resume links -->
-                    <a th:if="${!isManager}"
-                       th:each="run : ${activeTasks}"
-                       th:href="@{/tasks/{taskId}/resume/{runId}(taskId=${run.getTask().getId()}, runId=${run.getId()})}"
-                       class="list-group-item list-group-item-action task-item">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span th:text="${run.getTask().getTitle()}">Task Name</span>
-                            <small class="text-muted"
-                                   th:text="${#temporals.format(run.getStartTime(), 'MMM d, h:mm a')}"></small>
-                        </div>
-                    </a>
-
-                    <!-- Manager/developer view: all active runs with technician + status.
-                         The manager's OWN runs are clickable (so they can resume after a pause);
-                         everyone else's are info-only. -->
-                    <th:block th:if="${isManager}" th:each="run : ${activeTasks}">
-                        <!-- Own run — clickable resume link -->
-                        <a th:if="${run.getCompletedBy().getId() == session.loggedInUser.getId()}"
-                           th:href="@{/tasks/{taskId}/resume/{runId}(taskId=${run.getTask().getId()}, runId=${run.getId()})}"
-                           class="list-group-item list-group-item-action task-item">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <div class="fw-semibold" th:text="${run.getTask().getTitle()}">Task Name</div>
-                                    <small class="text-muted">
-                                        <i class="bi bi-person-check me-1"></i>You
-                                    </small>
-                                </div>
-                                <div class="text-end">
-                                    <span th:if="${pausedRunIds.contains(run.getId())}"
-                                          class="badge bg-warning text-dark mb-1">
-                                        <i class="bi bi-pause-fill me-1"></i>Paused
-                                    </span>
-                                    <span th:unless="${pausedRunIds.contains(run.getId())}"
-                                          class="badge bg-success mb-1">
-                                        <i class="bi bi-play-fill me-1"></i>Active
-                                    </span>
-                                    <div>
-                                        <small class="text-muted"
-                                               th:text="${#temporals.format(run.getStartTime(), 'MMM d, h:mm a')}"></small>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-
-                        <!-- Someone else's run — clickable to view progress + pause reason -->
-                        <a th:unless="${run.getCompletedBy().getId() == session.loggedInUser.getId()}"
-                           th:href="@{/checklist-runs/runs/{id}(id=${run.getId()})}"
-                           class="list-group-item list-group-item-action task-item">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <div class="fw-semibold" th:text="${run.getTask().getTitle()}">Task Name</div>
-                                    <small class="text-muted">
-                                        <i class="bi bi-person me-1"></i>
-                                        <span th:text="${run.getCompletedBy().getFirstName() + ' ' + run.getCompletedBy().getLastName()}">Tech Name</span>
-                                    </small>
-                                </div>
-                                <div class="text-end">
-                                    <span th:if="${pausedRunIds.contains(run.getId())}"
-                                          class="badge bg-warning text-dark mb-1">
-                                        <i class="bi bi-pause-fill me-1"></i>Paused
-                                    </span>
-                                    <span th:unless="${pausedRunIds.contains(run.getId())}"
-                                          class="badge bg-success mb-1">
-                                        <i class="bi bi-play-fill me-1"></i>Active
-                                    </span>
-                                    <div>
-                                        <small class="text-muted"
-                                               th:text="${#temporals.format(run.getStartTime(), 'MMM d, h:mm a')}"></small>
-                                    </div>
-                                </div>
-                            </div>
-                        </a>
-                    </th:block>
-
-                    <div th:if="${#lists.isEmpty(activeTasks)}" class="list-group-item text-muted">
-                        No active tasks.
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Available Tasks -->
-        <div class="col-md-6">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-list-task me-2"></i>Available Tasks
-                    </h5>
-                </div>
-                <div class="list-group list-group-flush">
-                    <a th:each="task : ${availableTasks}"
-                       th:href="@{/tasks/{id}(id=${task.getId()})}"
-                       class="list-group-item list-group-item-action task-item">
-                        <span th:text="${task.getTitle()}">Task Name</span>
-                    </a>
-                    <div th:if="${#lists.isEmpty(availableTasks)}" class="list-group-item text-muted">
-                        No tasks available.
-                    </div>
-                </div>
-            </div>
-        </div>
+    <div th:if="${!clockedIn}" class="clock-required mb-3">
+        <span><i class="bi bi-clock me-2"></i>You're off the clock. Clock in to start or resume tasks.</span>
+        <form method="post" th:action="@{/time-clock/clock-in}" class="m-0">
+            <input type="hidden" name="next" value="/dashboard/task-dashboard">
+            <button type="submit" class="btn btn-s2s btn-sm"><i class="bi bi-box-arrow-in-right me-1"></i>Clock in</button>
+        </form>
     </div>
 
-    <!-- Pending Approval (Manager only) -->
-    <div th:if="${isManager}" class="row g-4 mt-2">
-        <div class="col-md-12">
-            <div class="card shadow-sm">
-                <div class="card-header bg-white">
-                    <h5 class="card-title mb-0">
-                        <i class="bi bi-clock-history me-2"></i>Pending Approval
-                        <span th:if="${pendingRuns != null and !#lists.isEmpty(pendingRuns)}"
-                              class="badge bg-warning text-dark ms-2"
-                              th:text="${#lists.size(pendingRuns)}"></span>
-                    </h5>
+    <!-- Desktop: fits one screen; long lists scroll inside their panel. Two columns
+         (in progress + completed | start a task); managers on wide screens get
+         Needs approval as a middle column. Phones: one column in this order. -->
+    <div class="dash-layout dash-tasks" th:classappend="${isManager} ? 'has-approvals'">
+        <div class="dash-main">
+            <!-- In progress: technicians see their own (resume); managers see everyone's -->
+            <div class="dash-item">
+                <div class="s2s-panel mb-3" id="inProgress" th:attr="data-mobile-open=${!activeTasks.isEmpty()} ? 'true' : null">
+                    <div class="panel-head">
+                        <h6><i class="bi bi-play-circle me-2"></i>In progress</h6>
+                        <span class="pill info" th:if="${!activeTasks.isEmpty()}" th:text="${activeTasks.size()}">1</span>
+                    </div>
+                    <div class="panel-scroll">
+                        <div th:if="${activeTasks.isEmpty()}" class="s2s-empty">No tasks in progress.</div>
+                        <a th:each="run : ${activeTasks}" class="s2s-row"
+                           th:with="mine=${run.completedBy.id == session.loggedInUser.id}"
+                           th:href="${mine} ? @{/tasks/{taskId}/resume/{runId}(taskId=${run.task.id}, runId=${run.id})} : @{/checklist-runs/runs/{id}(id=${run.id})}">
+                            <span th:if="${isManager}" class="avatar" th:text="${@fmt.initials(run.completedBy)}">TT</span>
+                            <span class="grow">
+                                <span class="title d-block" th:text="${run.task.title}">Task</span>
+                                <span class="meta d-block"
+                                      th:text="${(isManager ? (mine ? 'You' : run.completedBy.getName()) + ' · ' : '') + 'started ' + @fmt.when(run.startTime)}">started 9:40 AM</span>
+                            </span>
+                            <span th:if="${pausedRunIds.contains(run.id)}" class="pill warn"><i class="bi bi-pause-fill"></i>Paused</span>
+                            <span th:if="${mine}" class="btn btn-s2s btn-sm">Resume</span>
+                            <i th:unless="${mine}" class="bi bi-chevron-right chev"></i>
+                        </a>
+                    </div>
                 </div>
-                <div class="list-group list-group-flush">
-                    <a th:each="run : ${pendingRuns}"
-                       th:href="@{/checklist-runs/runs/{id}(id=${run.getId()})}"
-                       class="list-group-item list-group-item-action task-item">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <div>
-                                <span th:text="${run.getTask().getTitle()}">Task Name</span>
-                                <small class="text-muted ms-2"
-                                       th:text="'by ' + ${run.getCompletedBy().getFirstName() + ' ' + run.getCompletedBy().getLastName()}"></small>
-                            </div>
-                            <small class="text-muted"
-                                   th:if="${run.getEndTime() != null}"
-                                   th:text="${#temporals.format(run.getEndTime(), 'MMM d, h:mm a')}"></small>
-                        </div>
-                    </a>
-                    <div th:if="${pendingRuns == null or #lists.isEmpty(pendingRuns)}" class="list-group-item text-muted">
-                        No pending checklists.
+            </div>
+
+            <!-- My submitted tasks and what happened to them -->
+            <div class="dash-item">
+                <div class="s2s-panel mb-3" id="completed">
+                    <div class="panel-head">
+                        <h6><i class="bi bi-send-check me-2"></i>My completed tasks</h6>
+                        <span class="small text-muted" th:if="${submittedRuns.size() >= 50}">Latest 50</span>
+                    </div>
+                    <div th:if="${!submittedRuns.isEmpty()}" class="done-filters" role="group" aria-label="Filter by status">
+                        <button type="button" class="done-filter on" data-status="ALL" th:text="${'All · ' + submittedRuns.size()}">All</button>
+                        <button type="button" class="done-filter" data-status="PENDING" th:text="${'Awaiting approval · ' + submittedPending}">Awaiting approval</button>
+                        <button type="button" class="done-filter" data-status="APPROVED" th:text="${'Approved · ' + submittedApproved}">Approved</button>
+                        <button type="button" class="done-filter" data-status="REJECTED" th:text="${'Rejected · ' + submittedRejected}">Rejected</button>
+                    </div>
+                    <div class="panel-scroll">
+                        <div th:if="${submittedRuns.isEmpty()}" class="s2s-empty">Tasks you submit show up here with their approval status.</div>
+                        <a th:each="run : ${submittedRuns}" class="s2s-row done-row" th:attr="data-status=${run.status.name()}"
+                           th:href="@{/checklist-runs/runs/{id}(id=${run.id})}">
+                            <span class="grow min-w-0">
+                                <span class="title d-block" th:text="${run.task.title}">Task</span>
+                                <span class="meta d-block text-truncate"
+                                      th:text="${run.status.name() != 'PENDING' and run.managerComments != null and !run.managerComments.isBlank()}
+                                                ? ${'“' + run.managerComments + '”'}
+                                                : ${'Submitted ' + @fmt.when(run.endTime)}">Submitted 9:40 AM</span>
+                            </span>
+                            <span th:if="${run.status.name() == 'PENDING'}" class="pill warn">Awaiting approval</span>
+                            <span th:if="${run.status.name() == 'APPROVED'}" class="pill ok"><i class="bi bi-check2"></i>Approved</span>
+                            <span th:if="${run.status.name() == 'REJECTED'}" class="pill bad">Rejected</span>
+                            <i class="bi bi-chevron-right chev"></i>
+                        </a>
+                        <div class="s2s-empty done-none" hidden>No tasks with this status.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dash-side">
+            <!-- Pending approval (managers and developers) -->
+            <div th:if="${isManager}" class="dash-item">
+                <div class="s2s-panel mb-3" id="needsApproval" th:attr="data-mobile-open=${pendingRuns != null and !pendingRuns.isEmpty()} ? 'true' : null">
+                    <div class="panel-head">
+                        <h6><i class="bi bi-clipboard-check me-2"></i>Needs approval</h6>
+                        <span class="pill warn" th:if="${pendingRuns != null and !pendingRuns.isEmpty()}" th:text="${pendingRuns.size()}">2</span>
+                    </div>
+                    <div class="panel-scroll">
+                        <div th:if="${pendingRuns == null or pendingRuns.isEmpty()}" class="s2s-empty">Nothing waiting for approval.</div>
+                        <a th:each="run : ${pendingRuns}" class="s2s-row" th:href="@{/checklist-runs/runs/{id}(id=${run.id})}">
+                            <span class="avatar" th:text="${@fmt.initials(run.completedBy)}">TT</span>
+                            <span class="grow">
+                                <span class="title d-block" th:text="${run.task.title}">Task</span>
+                                <span class="meta d-block" th:text="${run.completedBy.getName() + ' · submitted ' + @fmt.ago(run.endTime)}">Tech · submitted</span>
+                            </span>
+                            <span th:if="${run.failCount > 0}" class="pill bad" th:text="${run.failCount + ' failed'}">2 failed</span>
+                            <i class="bi bi-chevron-right chev"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Available tasks -->
+            <div class="dash-item">
+                <div class="s2s-panel mb-3" id="availableTaskList" data-mobile-open="true">
+                    <div class="panel-head">
+                        <h6><i class="bi bi-list-task me-2"></i>Start a task</h6>
+                        <span class="count small text-muted" th:text="${availableTasks.size() + ' available'}">11 available</span>
+                    </div>
+                    <div th:if="${!availableTasks.isEmpty()}" class="list-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" class="form-control form-control-sm" placeholder="Search tasks"
+                               aria-label="Search tasks" data-filter="#availableTaskList" autocomplete="off">
+                    </div>
+                    <div class="panel-scroll">
+                        <div th:if="${availableTasks.isEmpty()}" class="s2s-empty">No tasks available.</div>
+                        <a th:each="task : ${availableTasks}" class="s2s-row" th:href="@{/tasks/{id}(id=${task.id})}"
+                           th:attr="data-filter-item=${task.title + ' ' + (task.description != null ? task.description : '')}">
+                            <span class="grow">
+                                <span class="title d-block" th:text="${task.title}">Task</span>
+                                <span th:if="${!task.isBatchTask() and task.description != null and !task.description.isBlank()}"
+                                      class="meta d-block" th:text="${task.description}">Description</span>
+                            </span>
+                            <i class="bi bi-chevron-right chev"></i>
+                        </a>
+                        <div class="s2s-empty" data-filter-empty hidden>No tasks match your search.</div>
                     </div>
                 </div>
             </div>
@@ -167,5 +146,23 @@
 </main>
 
 <div th:replace="~{fragments/layout :: scripts}"></div>
+<script>
+    // Completed tasks: filter by approval status.
+    (function () {
+        const buttons = document.querySelectorAll('.done-filter');
+        const rows = document.querySelectorAll('.done-row');
+        const none = document.querySelector('.done-none');
+        buttons.forEach(btn => btn.addEventListener('click', () => {
+            buttons.forEach(b => b.classList.toggle('on', b === btn));
+            let shown = 0;
+            rows.forEach(r => {
+                const show = btn.dataset.status === 'ALL' || r.dataset.status === btn.dataset.status;
+                r.classList.toggle('d-none', !show);
+                if (show) shown++;
+            });
+            if (none) none.hidden = shown > 0;
+        }));
+    })();
+</script>
 </body>
 </html>

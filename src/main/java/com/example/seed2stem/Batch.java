@@ -1,96 +1,72 @@
 package com.example.seed2stem;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * A grow batch. Created when a Receive Seeds or Cloning entry is approved;
+ * every later task adds approved BatchRecordEntry rows to it. Totals are
+ * derived from those entries, never stored here, except for a batch that already
+ * existed when Seed2Stem went live: its opening balance (stage, plants, wet weight)
+ * is stored here and the totals start from it.
+ */
 @Entity
-@Table(name = "batch")
+@Table(name = "grow_batch")
 public class Batch {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** YYMMDD-VVV-Room, e.g. 261008-ABC-B1. */
     @Column(nullable = false, unique = true)
     private String batchCode;
 
-    @Column(nullable = false)
-    private String strain;
-
-    @Column(nullable = false)
-    private String strainAcronym;
-
-    @Column(nullable = false)
-    private String room; // B1, B2, B3
-
-    @Column(nullable = false)
-    private Integer plantCount;
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "variety_id", nullable = false)
+    private Variety variety;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private BatchStatus status = BatchStatus.CLONING;
+    @Column(nullable = false, columnDefinition = "varchar(20)")
+    private Room room;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, columnDefinition = "varchar(20)")
+    private BatchSource source;
 
     @Column(nullable = false)
     private LocalDate startDate;
 
-    private LocalDate harvestDate;
-
-    private Double harvestWeightGrams;
-
-    private Double coaSampleWeightGrams;
-
-    @Column(columnDefinition = "TEXT")
-    private String notes;
-
-    @ManyToOne
-    @JoinColumn(name = "created_by_user_id")
-    private User createdBy;
-
+    @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    public Batch() {}
+    /** Opening balance for a batch added as already existing; null for batches started in Seed2Stem. */
+    @Enumerated(EnumType.STRING)
+    @Column(columnDefinition = "varchar(20)")
+    private OpeningStage openingStage;
+    private Integer openingPlants;
+    private Double openingWetKg;
 
-    // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
-
     public String getBatchCode() { return batchCode; }
     public void setBatchCode(String batchCode) { this.batchCode = batchCode; }
-
-    public String getStrain() { return strain; }
-    public void setStrain(String strain) { this.strain = strain; }
-
-    public String getStrainAcronym() { return strainAcronym; }
-    public void setStrainAcronym(String strainAcronym) { this.strainAcronym = strainAcronym; }
-
-    public String getRoom() { return room; }
-    public void setRoom(String room) { this.room = room; }
-
-    public Integer getPlantCount() { return plantCount; }
-    public void setPlantCount(Integer plantCount) { this.plantCount = plantCount; }
-
-    public BatchStatus getStatus() { return status; }
-    public void setStatus(BatchStatus status) { this.status = status; }
-
+    public Variety getVariety() { return variety; }
+    public void setVariety(Variety variety) { this.variety = variety; }
+    public Room getRoom() { return room; }
+    public void setRoom(Room room) { this.room = room; }
+    public BatchSource getSource() { return source; }
+    public void setSource(BatchSource source) { this.source = source; }
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
-
-    public LocalDate getHarvestDate() { return harvestDate; }
-    public void setHarvestDate(LocalDate harvestDate) { this.harvestDate = harvestDate; }
-
-    public Double getHarvestWeightGrams() { return harvestWeightGrams; }
-    public void setHarvestWeightGrams(Double harvestWeightGrams) { this.harvestWeightGrams = harvestWeightGrams; }
-
-    public Double getCoaSampleWeightGrams() { return coaSampleWeightGrams; }
-    public void setCoaSampleWeightGrams(Double coaSampleWeightGrams) { this.coaSampleWeightGrams = coaSampleWeightGrams; }
-
-    public String getNotes() { return notes; }
-    public void setNotes(String notes) { this.notes = notes; }
-
-    public User getCreatedBy() { return createdBy; }
-    public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }
-
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public OpeningStage getOpeningStage() { return openingStage; }
+    public void setOpeningStage(OpeningStage openingStage) { this.openingStage = openingStage; }
+    public Integer getOpeningPlants() { return openingPlants; }
+    public void setOpeningPlants(Integer openingPlants) { this.openingPlants = openingPlants; }
+    public Double getOpeningWetKg() { return openingWetKg; }
+    public void setOpeningWetKg(Double openingWetKg) { this.openingWetKg = openingWetKg; }
 }

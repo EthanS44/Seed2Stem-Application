@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Seed2Stem - Admin')}"></head>
+<body>
+
+<nav th:replace="~{fragments/layout :: topbar}"></nav>
+<nav th:replace="~{fragments/layout :: sidebar}"></nav>
+
+<main class="s2s-content">
+    <div class="page-head">
+        <div>
+            <h4>Admin</h4>
+            <div class="sub">Clock people in and out, end stuck tasks, and manage accounts.</div>
+        </div>
+    </div>
+
+    <div th:if="${success}" class="alert alert-success py-2" role="alert" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
+
+    <div class="row g-2 g-md-3 mb-3">
+        <div class="col-4">
+            <div class="s2s-stat">
+                <span class="chip d-none d-sm-grid"><i class="bi bi-person-check"></i></span>
+                <span><span class="num d-block" th:text="${clockedInCount}">0</span><span class="lbl">On the clock</span></span>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="s2s-stat info">
+                <span class="chip d-none d-sm-grid"><i class="bi bi-play-circle"></i></span>
+                <span><span class="num d-block" th:text="${openTasks.size()}">0</span><span class="lbl">Open tasks</span></span>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="s2s-stat" th:classappend="${lockedCount > 0} ? 'attn'">
+                <span class="chip d-none d-sm-grid"><i class="bi bi-lock"></i></span>
+                <span><span class="num d-block" th:text="${lockedCount}">0</span><span class="lbl">Locked</span></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Open tasks -->
+    <p class="section-label">Open tasks</p>
+    <div class="s2s-panel mb-3">
+        <div th:if="${#lists.isEmpty(openTasks)}" class="s2s-empty">
+            <i class="bi bi-check2-circle d-block fs-3 mb-1"></i>No one has a task open.
+        </div>
+        <div th:each="run : ${openTasks}" class="s2s-row flex-wrap request-row">
+            <span class="avatar" th:text="${@fmt.initials(run.completedBy)}">SM</span>
+            <span class="grow">
+                <span class="title d-block" th:text="${run.checklistName}">Task</span>
+                <span class="meta d-block" th:text="${run.completedBy.getName() + ' · started ' + @fmt.when(run.startTime)}">Sam · started 9:02 AM</span>
+            </span>
+            <span th:if="${pausedRunIds.contains(run.id)}" class="pill warn"><i class="bi bi-pause-fill"></i>Paused</span>
+            <span th:unless="${pausedRunIds.contains(run.id)}" class="pill info">Working</span>
+            <div class="request-actions">
+                <form th:action="@{/developer/admin/runs/{id}/end(id=${run.id})}" method="post" class="m-0"
+                      th:data-confirm="${'End ' + run.checklistName + ' for ' + run.completedBy.getName() + '? Their answers on it are discarded, as if it was never started.'}"
+                      onsubmit="return confirm(this.dataset.confirm);">
+                    <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-stop-circle me-1"></i>End task</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- People -->
+    <p class="section-label">People</p>
+    <div class="s2s-panel">
+        <div th:each="p : ${people}" class="s2s-row flex-wrap request-row admin-person">
+            <span class="avatar" th:text="${@fmt.initials(p.user)}">SM</span>
+            <span class="grow">
+                <span class="title d-block">
+                    <span th:text="${p.user.getName()}">Name</span>
+                    <span class="pill ms-1" th:text="${p.user.accountType.name().substring(0,1) + p.user.accountType.name().substring(1).toLowerCase()}">Technician</span>
+                    <span th:if="${p.user.locked}" class="pill bad ms-1"><i class="bi bi-lock-fill"></i>Locked</span>
+                    <span th:if="${p.user.id == me.id}" class="pill ms-1">You</span>
+                </span>
+                <span class="meta d-block">
+                    <span th:text="${p.user.email}">email</span>
+                    <span th:if="${p.clockedIn}" th:text="${' · clocked in ' + @fmt.when(p.shift.clockInTime)}"></span>
+                    <span th:if="${!p.openTasks.isEmpty()}"
+                          th:text="${' · ' + p.openTasks.size() + (p.openTasks.size() == 1 ? ' open task' : ' open tasks')}"></span>
+                </span>
+            </span>
+            <span th:if="${p.clockedIn}" class="pill ok">Clocked in</span>
+            <span th:unless="${p.clockedIn}" class="pill">Off</span>
+
+            <div class="request-actions" th:if="${p.user.id != me.id}">
+                <form th:if="${!p.clockedIn and !p.user.locked}" th:action="@{/developer/admin/users/{id}/clock-in(id=${p.user.id})}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-box-arrow-in-right me-1"></i>Clock in</button>
+                </form>
+                <form th:if="${p.clockedIn}" th:action="@{/developer/admin/users/{id}/clock-out(id=${p.user.id})}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap"><i class="bi bi-box-arrow-right me-1"></i>Clock out</button>
+                </form>
+                <form th:unless="${p.user.locked}" th:action="@{/developer/admin/users/{id}/lock(id=${p.user.id})}" method="post" class="m-0"
+                      th:data-confirm="${'Lock ' + p.user.getName() + '''s account? They are signed out and cannot sign in until you unlock it.'}"
+                      onsubmit="return confirm(this.dataset.confirm);">
+                    <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap"><i class="bi bi-lock me-1"></i>Lock</button>
+                </form>
+                <form th:if="${p.user.locked}" th:action="@{/developer/admin/users/{id}/unlock(id=${p.user.id})}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-sm btn-outline-success text-nowrap"><i class="bi bi-unlock me-1"></i>Unlock</button>
+                </form>
+                <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" data-bs-toggle="collapse"
+                        th:data-bs-target="${'#manage-' + p.user.id}" aria-expanded="false"
+                        th:aria-controls="${'manage-' + p.user.id}">
+                    <i class="bi bi-three-dots me-1"></i>More
+                </button>
+            </div>
+
+            <div class="collapse admin-more" th:id="${'manage-' + p.user.id}" th:if="${p.user.id != me.id}">
+                <form th:action="@{/developer/admin/users/{id}/role(id=${p.user.id})}" method="post" class="d-flex gap-2 m-0">
+                    <select name="role" class="form-select form-select-sm" aria-label="Role">
+                        <option th:each="r : ${roles}" th:value="${r}" th:selected="${r == p.user.accountType}"
+                                th:text="${r.name().substring(0,1) + r.name().substring(1).toLowerCase()}">Technician</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Change role</button>
+                </form>
+                <form th:action="@{/developer/admin/users/{id}/password(id=${p.user.id})}" method="post" class="d-flex gap-2 m-0">
+                    <input type="password" name="password" class="form-control form-control-sm" required
+                           th:minlength="${minPassword}" autocomplete="new-password"
+                           th:placeholder="${'New password (' + minPassword + '+ characters)'}" aria-label="New password">
+                    <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Set password</button>
+                </form>
+                <form th:action="@{/developer/admin/users/{id}/delete(id=${p.user.id})}" method="post" class="m-0"
+                      th:data-confirm="${'Delete ' + p.user.getName() + '''s account? This cannot be undone.'}"
+                      onsubmit="return confirm(this.dataset.confirm);">
+                    <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-trash me-1"></i>Delete account</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

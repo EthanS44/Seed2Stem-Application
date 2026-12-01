@@ -33,6 +33,12 @@ class DashboardControllerTest {
     @Mock
     private TaskPauseRepository taskPauseRepository;
 
+    @Mock
+    private ChecklistRunRepository runRepo;
+
+    @Mock
+    private NotificationService notificationService;
+
     @InjectMocks
     private DashboardController controller;
 
@@ -102,13 +108,19 @@ class DashboardControllerTest {
         ChecklistRun run2 = new ChecklistRun();
         when(checklistRunService.getActiveRunsForUser(techUser))
                 .thenReturn(List.of(run1, run2));
-        when(timeEntryService.isClockedIn(techUser)).thenReturn(true);
+        TimeEntry shift = new TimeEntry();
+        shift.setClockInTime(java.time.LocalDateTime.now().minusHours(2));
+        when(timeEntryService.getActiveEntry(techUser)).thenReturn(java.util.Optional.of(shift));
+        when(runRepo.countByCompletedByAndStatus(techUser, ChecklistRunStatus.PENDING)).thenReturn(1L);
 
         String result = controller.technicianDashboard(session, model);
 
         assertEquals("technician-dashboard", result);
         assertEquals(2, model.getAttribute("activeTaskCount"));
         assertEquals(true, model.getAttribute("clockedIn"));
+        assertEquals(1L, model.getAttribute("awaitingCount"));
+        assertEquals(2.0, (double) model.getAttribute("hoursThisWeek"), 0.1);
+        assertTrue(((String) model.getAttribute("greeting")).endsWith(techUser.getFirstName()));
     }
 
     // --- managerDashboard ---
@@ -129,11 +141,13 @@ class DashboardControllerTest {
                 .thenReturn(List.of(new ChecklistRun(), new ChecklistRun()));
         when(checklistRunService.getAllActiveRuns())
                 .thenReturn(List.of(new ChecklistRun(), new ChecklistRun(), new ChecklistRun()));
-        when(timeEntryService.countClockedIn()).thenReturn(4L);
+        when(timeEntryService.getAllActiveEntries())
+                .thenReturn(List.of(new TimeEntry(), new TimeEntry(), new TimeEntry(), new TimeEntry()));
 
         String result = controller.managerDashboard(session, model);
 
-        assertEquals("manager-dashboard", result);
+        assertEquals("staff-dashboard", result);
+        assertEquals(false, model.getAttribute("isDeveloper"));
         assertEquals(2, model.getAttribute("pendingCount"));
         assertEquals(3, model.getAttribute("allActiveTaskCount"));
         assertEquals(4L, model.getAttribute("clockedInCount"));
@@ -155,11 +169,12 @@ class DashboardControllerTest {
         Model model = new ConcurrentModel();
         when(checklistRunService.getPendingChecklists()).thenReturn(List.of());
         when(checklistRunService.getAllActiveRuns()).thenReturn(List.of(new ChecklistRun()));
-        when(timeEntryService.countClockedIn()).thenReturn(1L);
+        when(timeEntryService.getAllActiveEntries()).thenReturn(List.of(new TimeEntry()));
 
         String result = controller.developerDashboard(session, model);
 
-        assertEquals("developer-dashboard", result);
+        assertEquals("staff-dashboard", result);
+        assertEquals(true, model.getAttribute("isDeveloper"));
         assertEquals(0, model.getAttribute("pendingCount"));
         assertEquals(1, model.getAttribute("allActiveTaskCount"));
         assertEquals(1L, model.getAttribute("clockedInCount"));

@@ -24,9 +24,22 @@ public interface ChecklistRunRepository
     @Query("SELECT r FROM ChecklistRun r JOIN FETCH r.task WHERE r.completedBy = :user AND r.status IN ('APPROVED', 'PENDING') ORDER BY r.startTime DESC")
     List<ChecklistRun> findCompletedByUserOrderByStartTimeDesc(@Param("user") User user);
 
+    /** A technician's latest submitted runs (pending, approved or rejected) for their dashboard. */
+    @Query("SELECT r FROM ChecklistRun r JOIN FETCH r.task WHERE r.completedBy = :user AND r.status <> 'IN_PROGRESS' ORDER BY r.endTime DESC, r.startTime DESC")
+    List<ChecklistRun> findRecentSubmittedByUser(@Param("user") User user, org.springframework.data.domain.Pageable page);
+
+    long countByCompletedByAndStatus(User completedBy, ChecklistRunStatus status);
+
+    /** A user's rejected runs, newest decision first, for the dashboard alert. */
+    @Query("SELECT r FROM ChecklistRun r JOIN FETCH r.task WHERE r.completedBy = :user AND r.status = 'REJECTED' ORDER BY r.authorizedAt DESC")
+    List<ChecklistRun> findRejectedByUser(@Param("user") User user);
+
     Optional<ChecklistRun> findFirstByTask(Task task);
 
     @Query("SELECT r FROM ChecklistRun r JOIN FETCH r.completedBy JOIN FETCH r.task WHERE r.status = :status ORDER BY r.startTime ASC")
     List<ChecklistRun> findAllByStatusWithUserAndTask(@Param("status") ChecklistRunStatus status);
-}
 
+    long countByCompletedBy(User user);
+
+    long countByAuthorizedBy(User user);
+}
