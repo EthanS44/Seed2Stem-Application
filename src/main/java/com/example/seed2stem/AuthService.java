@@ -37,6 +37,9 @@ public class AuthService {
         if (!BCrypt.checkpw(password, user.getPassword())) {
             throw new RuntimeException("Invalid email or password");
         }
+        if (user.isLocked()) {
+            throw new RuntimeException("This account is locked. Ask a developer to unlock it.");
+        }
 
         return user;
     }

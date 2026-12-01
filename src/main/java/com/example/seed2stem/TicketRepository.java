@@ -14,4 +14,6 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     /** Count open tickets — for dashboard badges if wanted later. */
     long countByStatus(TicketStatus status);
+
+    long countBySubmittedBy(User user);
 }

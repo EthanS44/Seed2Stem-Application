@@ -14,5 +14,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByAccountType(AccountType accountType);
 
     long countByAccountType(AccountType accountType);
-}
 
+    List<User> findAllByOrderByFirstNameAscLastNameAsc();
+}

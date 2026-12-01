@@ -28,4 +28,6 @@ public interface BatchRecordEntryRepository extends JpaRepository<BatchRecordEnt
 
     List<BatchRecordEntry> findByActionAndRoomAndStatusOrderByEntryDateDescRecordedAtDesc(
             BatchAction action, Room room, BatchEntryStatus status);
+
+    long countByTechnician(User technician);
 }

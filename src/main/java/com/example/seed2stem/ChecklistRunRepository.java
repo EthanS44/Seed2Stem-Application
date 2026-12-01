@@ -38,5 +38,8 @@ public interface ChecklistRunRepository
 
     @Query("SELECT r FROM ChecklistRun r JOIN FETCH r.completedBy JOIN FETCH r.task WHERE r.status = :status ORDER BY r.startTime ASC")
     List<ChecklistRun> findAllByStatusWithUserAndTask(@Param("status") ChecklistRunStatus status);
-}
 
+    long countByCompletedBy(User user);
+
+    long countByAuthorizedBy(User user);
+}

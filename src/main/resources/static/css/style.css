@@ -746,6 +746,11 @@ body { color: var(--s2s-ink); }
     .request-actions select, .request-actions input { min-width: 0; flex: 1 1 auto; }
 }
 
+/* Admin screen: the "More" row sits under the person, lined up with their name */
+.admin-more { flex: 1 1 100%; padding-left: calc(34px + 0.75rem); }
+.admin-more.show, .admin-more.collapsing { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.admin-more form:not(:last-child) { flex: 1 1 260px; }
+
 /* Sign-in pages */
 .auth-wrapper {
     background: radial-gradient(1200px 600px at 50% -10%, #e3f0e4 0%, var(--s2s-bg) 60%);

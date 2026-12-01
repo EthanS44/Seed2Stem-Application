@@ -28,4 +28,6 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     /** Any task (archived included) that writes this batch action. */
     boolean existsByBatchAction(BatchAction batchAction);
+
+    long countByCreatedBy(User user);
 }

@@ -26,6 +26,10 @@ public class User {
     @Column(nullable = false)
     private AccountType accountType;
 
+    /** A locked account can't sign in, and anyone signed in with it is signed out. */
+    @Column(columnDefinition = "boolean default false")
+    private Boolean locked = false;
+
     // Constructors
     public User() {}
 
@@ -72,6 +76,12 @@ public class User {
     }
     public String getName() {
         return firstName + " " + lastName;
+    }
+    public boolean isLocked() {
+        return Boolean.TRUE.equals(locked);
+    }
+    public void setLocked(boolean locked) {
+        this.locked = locked;
     }
     public Long getId() {
         return id;
