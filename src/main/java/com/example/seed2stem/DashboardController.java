@@ -54,13 +54,39 @@ public class DashboardController {
     public String homeDashboard(HttpSession session) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
-        if (user.getAccountType() == AccountType.DEVELOPER) {
+        if (user.getAccountType() == AccountType.DAVE) {
+            return "redirect:/dashboard/dave";
+        } else if (user.getAccountType() == AccountType.DEVELOPER) {
             return "redirect:/dashboard/developer-dashboard";
-        } else if (user.getAccountType() == AccountType.MANAGER) {
+        } else if (user.getAccountType().isManagerLevel()) {
             return "redirect:/dashboard/manager-dashboard";
         } else {
             return "redirect:/dashboard/technician-dashboard";
         }
+    }
+
+    /** Home (Dave): three big buttons for the batch tasks Dave does most. */
+    @GetMapping("/dave")
+    public String daveHome(HttpSession session, Model model) {
+        User user = (User) session.getAttribute("loggedInUser");
+        if (user == null) return "redirect:/auth/login";
+        if (user.getAccountType() != AccountType.DAVE) return "redirect:/dashboard/home-dashboard";
+
+        addGreeting(model, user);
+        model.addAttribute("buttons", List.of(
+                daveButton("Clone", "bi-scissors", BatchAction.CLONING),
+                daveButton("Trigger", "bi-flower1", BatchAction.TRANSFER_TO_FLOWER),
+                daveButton("Harvest", "bi-basket", BatchAction.HARVEST)));
+        return "dave-home";
+    }
+
+    /** One Home (Dave) button. taskId is null when that task doesn't exist. */
+    public record DaveButton(String label, String icon, Long taskId) {}
+
+    private DaveButton daveButton(String label, String icon, BatchAction action) {
+        Long id = taskRepo.findByBatchActionAndDeletedFalse(action).stream()
+                .map(Task::getId).min(Long::compare).orElse(null);
+        return new DaveButton(label, icon, id);
     }
 
     @GetMapping("/technician-dashboard")
@@ -156,7 +182,7 @@ public class DashboardController {
 
         // Active Tasks — managers/developers see ALL in-progress runs (with technician);
         // technicians see only their own.
-        boolean isManager = user.getAccountType() == AccountType.MANAGER
+        boolean isManager = user.getAccountType().isManagerLevel()
                 || user.getAccountType() == AccountType.DEVELOPER;
         List<ChecklistRun> activeTasks = isManager
                 ? checklistRunService.getAllActiveRuns()
@@ -174,7 +200,7 @@ public class DashboardController {
         model.addAttribute("submittedRejected", submitted.stream().filter(r -> r.getStatus() == ChecklistRunStatus.REJECTED).count());
 
         model.addAttribute("isManager", isManager);
-        model.addAttribute("clockedIn", timeEntryService.isClockedIn(user));
+        model.addAttribute("clockedIn", timeEntryService.canWork(user));
         if (isManager) {
             model.addAttribute("pendingRuns", checklistRunService.getPendingChecklists());
         }

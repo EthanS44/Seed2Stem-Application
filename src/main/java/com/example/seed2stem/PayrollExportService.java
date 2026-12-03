@@ -123,6 +123,7 @@ public class PayrollExportService {
             case MANAGER -> "Manager";
             case DEVELOPER -> "Developer";
             case ADMIN -> "Admin";
+            case DAVE -> "Dave";
         };
     }
 

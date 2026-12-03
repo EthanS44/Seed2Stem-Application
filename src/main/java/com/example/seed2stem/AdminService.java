@@ -148,7 +148,7 @@ public class AdminService {
     @Transactional
     public User changeRole(Long userId, AccountType role, User developer) {
         User user = other(userId, developer);
-        if (role == null || role == AccountType.ADMIN) throw new AdminException("Choose Technician, Manager or Developer.");
+        if (role == null || role == AccountType.ADMIN) throw new AdminException("Choose Technician, Manager, Dave or Developer.");
         user.setAccountType(role);
         return userRepo.save(user);
     }

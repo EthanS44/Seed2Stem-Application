@@ -70,7 +70,7 @@
             <span class="grow">
                 <span class="title d-block">
                     <span th:text="${p.user.getName()}">Name</span>
-                    <span class="pill ms-1" th:text="${p.user.accountType.name().substring(0,1) + p.user.accountType.name().substring(1).toLowerCase()}">Technician</span>
+                    <span class="pill ms-1" th:text="${p.user.accountType.label()}">Technician</span>
                     <span th:if="${p.user.locked}" class="pill bad ms-1"><i class="bi bi-lock-fill"></i>Locked</span>
                     <span th:if="${p.user.id == me.id}" class="pill ms-1">You</span>
                 </span>
@@ -110,7 +110,7 @@
                 <form th:action="@{/developer/admin/users/{id}/role(id=${p.user.id})}" method="post" class="d-flex gap-2 m-0">
                     <select name="role" class="form-select form-select-sm" aria-label="Role">
                         <option th:each="r : ${roles}" th:value="${r}" th:selected="${r == p.user.accountType}"
-                                th:text="${r.name().substring(0,1) + r.name().substring(1).toLowerCase()}">Technician</option>
+                                th:text="${r.label()}">Technician</option>
                     </select>
                     <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap">Change role</button>
                 </form>

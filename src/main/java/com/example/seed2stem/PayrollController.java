@@ -200,7 +200,7 @@ public class PayrollController {
         if (employee.getAccountType() == AccountType.TECHNICIAN) {
             return "/technicians/" + employee.getId() + "/time-entries/";
         }
-        if (employee.getAccountType() == AccountType.MANAGER && viewer.getAccountType() == AccountType.DEVELOPER) {
+        if (employee.getAccountType().isManagerLevel() && viewer.getAccountType() == AccountType.DEVELOPER) {
             return "/managers/" + employee.getId() + "/time-entries/";
         }
         return null;
@@ -208,7 +208,7 @@ public class PayrollController {
 
     static boolean canView(HttpSession session) {
         User user = (User) session.getAttribute("loggedInUser");
-        return user != null && (user.getAccountType() == AccountType.MANAGER
+        return user != null && (user.getAccountType().isManagerLevel()
                 || user.getAccountType() == AccountType.DEVELOPER);
     }
 

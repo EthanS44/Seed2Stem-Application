@@ -30,6 +30,10 @@ public class TimeClockController {
         if (user == null) return "redirect:/auth/login";
 
         Optional<TimeEntry> activeEntry = timeEntryService.getActiveEntry(user);
+        // Dave doesn't clock in; only show the page if an old shift is still open to close.
+        if (user.getAccountType().isClockExempt() && activeEntry.isEmpty()) {
+            return "redirect:" + (isSafeRedirect(next) ? next : "/dashboard/home-dashboard");
+        }
         model.addAttribute("isClockedIn", activeEntry.isPresent());
         activeEntry.ifPresent(e -> model.addAttribute("activeEntry", e));
         // Open tasks block clocking out, so list them on the page.
@@ -51,6 +55,9 @@ public class TimeClockController {
                           HttpSession session, RedirectAttributes redirectAttributes) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
+        if (user.getAccountType().isClockExempt()) {
+            return "redirect:" + (isSafeRedirect(next) ? next : "/dashboard/home-dashboard");
+        }
 
         try {
             timeEntryService.clockIn(user);

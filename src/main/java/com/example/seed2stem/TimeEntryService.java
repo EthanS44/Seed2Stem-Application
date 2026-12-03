@@ -66,6 +66,11 @@ public class TimeEntryService {
         return timeEntryRepo.findByUserAndClockOutTimeIsNull(user).isPresent();
     }
 
+    /** Clocked in, or an account that doesn't clock in at all (Dave). */
+    public boolean canWork(User user) {
+        return user.getAccountType().isClockExempt() || isClockedIn(user);
+    }
+
     public List<TimeEntry> getTodayEntries(User user) {
         return timeEntryRepo.findByUserAndDateOrderByClockInTimeDesc(user, LocalDate.now());
     }

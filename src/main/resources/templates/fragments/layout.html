@@ -48,8 +48,13 @@
          column (horizontal scroll). With nowrap, items stack vertically
          and the .offcanvas-body's overflow-y: auto handles scrolling. -->
     <ul class="nav flex-column flex-nowrap offcanvas-body p-0">
+        <li class="nav-item" th:if="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() == 'DAVE'}">
+            <a class="nav-link" th:href="@{/dashboard/dave}">
+                <i class="bi bi-grid-3x3-gap me-2"></i> Home (Dave)
+            </a>
+        </li>
         <li class="nav-item">
-            <a class="nav-link" th:href="@{/dashboard/home-dashboard}">
+            <a class="nav-link" th:href="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() == 'DAVE'} ? @{/dashboard/manager-dashboard} : @{/dashboard/home-dashboard}">
                 <i class="bi bi-house-door me-2"></i> Home
             </a>
         </li>
@@ -64,7 +69,7 @@
                 <i class="bi bi-calendar3 me-2"></i> Calendar
             </a>
         </li>
-        <li class="nav-item">
+        <li class="nav-item" th:unless="${session.loggedInUser != null and session.loggedInUser.getAccountType().name() == 'DAVE'}">
             <a class="nav-link" th:href="@{/time-clock}">
                 <i class="bi bi-clock me-2"></i> Time Clock
             </a>

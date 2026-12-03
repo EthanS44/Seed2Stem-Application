@@ -245,7 +245,10 @@ public class DataLoader implements CommandLineRunner {
             // Update account_type constraint to include DEVELOPER
             stmt.execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_account_type_check");
             stmt.execute("ALTER TABLE users ADD CONSTRAINT users_account_type_check " +
-                    "CHECK (account_type IN ('TECHNICIAN','MANAGER','ADMIN','DEVELOPER'))");
+                    "CHECK (account_type IN ('TECHNICIAN','MANAGER','ADMIN','DEVELOPER','DAVE'))");
+            stmt.execute("ALTER TABLE registration_request DROP CONSTRAINT IF EXISTS registration_request_account_type_check");
+            stmt.execute("ALTER TABLE registration_request ADD CONSTRAINT registration_request_account_type_check " +
+                    "CHECK (account_type IS NULL OR account_type IN ('TECHNICIAN','MANAGER','ADMIN','DEVELOPER','DAVE'))");
 
             // Drop obsolete columns from task table
             stmt.execute("ALTER TABLE task DROP COLUMN IF EXISTS assigned_to_user_id");

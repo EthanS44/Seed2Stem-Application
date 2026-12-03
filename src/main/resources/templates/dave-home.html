@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Seed2Stem - Home (Dave)')}"></head>
+<body>
+
+<nav th:replace="~{fragments/layout :: topbar}"></nav>
+<nav th:replace="~{fragments/layout :: sidebar}"></nav>
+
+<!-- Home (Dave): one tap into the batch tasks Dave does most. -->
+<main class="s2s-content">
+    <div class="page-head">
+        <div>
+            <h4 th:text="${greeting}">Good morning</h4>
+            <div class="sub" th:text="${#temporals.format(today, 'EEEE, MMMM d')}">Monday, October 19</div>
+        </div>
+    </div>
+
+    <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
+
+    <div class="dave-buttons">
+        <th:block th:each="b : ${buttons}">
+            <a th:if="${b.taskId != null}" th:href="@{/tasks/{id}/start(id=${b.taskId})}" class="dave-btn">
+                <i class="bi" th:classappend="${b.icon}" aria-hidden="true"></i>
+                <span th:text="${b.label}">Clone</span>
+            </a>
+            <span th:if="${b.taskId == null}" class="dave-btn disabled" aria-disabled="true">
+                <i class="bi" th:classappend="${b.icon}" aria-hidden="true"></i>
+                <span th:text="${b.label}">Clone</span>
+                <small>Task not set up</small>
+            </span>
+        </th:block>
+    </div>
+</main>
+
+<div th:replace="~{fragments/layout :: scripts}"></div>
+</body>
+</html>

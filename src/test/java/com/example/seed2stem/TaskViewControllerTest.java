@@ -66,7 +66,7 @@ class TaskViewControllerTest {
         task.setChecklist(checklist);
 
         // Most tests run on the clock; the clock-rule tests below override this.
-        lenient().when(timeEntryService.isClockedIn(any())).thenReturn(true);
+        lenient().when(timeEntryService.canWork(any())).thenReturn(true);
     }
 
     // --- clock rule: tasks need an open shift ---
@@ -75,7 +75,7 @@ class TaskViewControllerTest {
     void startTask_notClockedIn_sendsToTimeClock() {
         session.setAttribute("loggedInUser", techUser);
         when(taskRepo.findById(1L)).thenReturn(Optional.of(task));
-        when(timeEntryService.isClockedIn(techUser)).thenReturn(false);
+        when(timeEntryService.canWork(techUser)).thenReturn(false);
 
         String result = controller.startTask(1L, new ConcurrentModel(), session);
 
@@ -86,7 +86,7 @@ class TaskViewControllerTest {
     @Test
     void createTask_notClockedIn_sendsToTimeClock() {
         session.setAttribute("loggedInUser", techUser);
-        when(timeEntryService.isClockedIn(techUser)).thenReturn(false);
+        when(timeEntryService.canWork(techUser)).thenReturn(false);
 
         assertEquals("redirect:/time-clock?next=/tasks/create", controller.createTask("T", "D", session));
         assertEquals("redirect:/time-clock?next=/tasks/create", controller.createTaskForm(session, new ConcurrentModel()));
@@ -101,7 +101,7 @@ class TaskViewControllerTest {
         run.setCompletedBy(techUser);
         when(taskRepo.findById(1L)).thenReturn(Optional.of(task));
         when(runRepo.findById(7L)).thenReturn(Optional.of(run));
-        when(timeEntryService.isClockedIn(techUser)).thenReturn(false);
+        when(timeEntryService.canWork(techUser)).thenReturn(false);
 
         String result = controller.resumeTask(1L, 7L, new ConcurrentModel(), session);
 
@@ -121,7 +121,7 @@ class TaskViewControllerTest {
         log.setItemType(ChecklistItemType.QUESTION);
         when(runRepo.findById(7L)).thenReturn(Optional.of(run));
         when(itemRepo.findByChecklistIdOrderByDisplayOrder(1L)).thenReturn(List.of(log));
-        when(timeEntryService.isClockedIn(techUser)).thenReturn(false);
+        when(timeEntryService.canWork(techUser)).thenReturn(false);
 
         String result = controller.submitUserTask(7L, "Watered row 4", session);
 

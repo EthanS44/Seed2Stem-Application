@@ -114,7 +114,7 @@ public class ChecklistRunController {
 
         // Work is only turned in on the clock. Keep the answers so nothing is lost,
         // then send them to clock in and come straight back to the task.
-        if (!timeEntryService.isClockedIn(user)) {
+        if (!timeEntryService.canWork(user)) {
             ChecklistRun run = runRepo.findById(runId).orElseThrow();
             if (run.getStatus() == ChecklistRunStatus.IN_PROGRESS) {
                 runService.pauseByUser(runId, responses);
@@ -252,7 +252,7 @@ public class ChecklistRunController {
         // Access control: managers and developers can view any run; technicians
         // can only view their own. Without this, any logged-in tech could read
         // another tech's in-progress data.
-        boolean isManagerOrDev = user.getAccountType() == AccountType.MANAGER
+        boolean isManagerOrDev = user.getAccountType().isManagerLevel()
                 || user.getAccountType() == AccountType.DEVELOPER;
         boolean isOwnRun = run.getCompletedBy() != null
                 && run.getCompletedBy().getId().equals(user.getId());
@@ -376,7 +376,7 @@ public class ChecklistRunController {
     }
 
     private static boolean canReview(User user) {
-        return user.getAccountType() == AccountType.MANAGER || user.getAccountType() == AccountType.DEVELOPER;
+        return user.getAccountType().isManagerLevel() || user.getAccountType() == AccountType.DEVELOPER;
     }
 
     /** One header's answers on the review page. */
