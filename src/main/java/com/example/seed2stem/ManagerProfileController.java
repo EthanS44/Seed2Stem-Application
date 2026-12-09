@@ -54,7 +54,8 @@ public class ManagerProfileController {
             return "redirect:/dashboard/home-dashboard";
         }
 
-        List<User> managers = userRepository.findByAccountType(AccountType.MANAGER);
+        List<User> managers = new ArrayList<>(userRepository.findByAccountType(AccountType.MANAGER));
+        managers.addAll(userRepository.findByAccountType(AccountType.DAVE));
 
         Map<Long, TimeEntry> activeEntryByUserId = new HashMap<>();
         for (TimeEntry entry : timeEntryService.getAllActiveEntries()) {

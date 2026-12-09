@@ -144,7 +144,7 @@ public class BatchRecordController {
 
     private static boolean canView(HttpSession session) {
         User user = (User) session.getAttribute("loggedInUser");
-        return user != null && (user.getAccountType() == AccountType.MANAGER
+        return user != null && (user.getAccountType().isManagerLevel()
                 || user.getAccountType() == AccountType.DEVELOPER);
     }
 

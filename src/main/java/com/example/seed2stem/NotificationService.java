@@ -60,7 +60,7 @@ public class NotificationService {
         addOwnWork(user, now, out);
 
         AccountType type = user.getAccountType();
-        if (type == AccountType.MANAGER || type == AccountType.DEVELOPER) {
+        if (type.isManagerLevel() || type == AccountType.DEVELOPER) {
             addApprovals(now, out);
             addPayroll(now, out);
         }

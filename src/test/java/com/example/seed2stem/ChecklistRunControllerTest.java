@@ -78,7 +78,7 @@ class ChecklistRunControllerTest {
         run.setStartTime(LocalDateTime.now());
 
         // Most tests run on the clock; the clock-rule test below overrides this.
-        lenient().when(timeEntryService.isClockedIn(any())).thenReturn(true);
+        lenient().when(timeEntryService.canWork(any())).thenReturn(true);
     }
 
     @Test
@@ -91,7 +91,7 @@ class ChecklistRunControllerTest {
         when(taskRepo.findById(1L)).thenReturn(Optional.of(task));
         when(itemRepo.findByChecklistIdOrderByDisplayOrder(1L)).thenReturn(List.of(item));
         when(runRepo.findById(1L)).thenReturn(Optional.of(run));
-        when(timeEntryService.isClockedIn(techUser)).thenReturn(false);
+        when(timeEntryService.canWork(techUser)).thenReturn(false);
 
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
         params.add("text_10", "Looks good");

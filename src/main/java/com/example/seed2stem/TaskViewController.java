@@ -51,7 +51,7 @@ public class TaskViewController {
 
     /** Tasks can only be started or worked on while clocked in; sends the user to clock in first. */
     private String requireClockedIn(User user, String returnTo) {
-        if (timeEntryService.isClockedIn(user)) return null;
+        if (timeEntryService.canWork(user)) return null;
         return "redirect:/time-clock?next=" + returnTo;
     }
 
@@ -267,7 +267,7 @@ public class TaskViewController {
                 .orElseThrow(() -> new RuntimeException("Task not found"));
 
         model.addAttribute("task", task);
-        model.addAttribute("clockedIn", timeEntryService.isClockedIn(user));
+        model.addAttribute("clockedIn", timeEntryService.canWork(user));
         return "task-view";
     }
 

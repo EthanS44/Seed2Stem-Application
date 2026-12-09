@@ -985,3 +985,18 @@ body { color: var(--s2s-ink); }
     }
     body.dash-resizing { cursor: row-resize; user-select: none; }
 }
+
+/* Home (Dave): three big buttons that fill a phone screen */
+.dave-buttons { display: flex; flex-direction: column; gap: 1rem; max-width: 560px; margin: 0 auto; }
+.dave-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem;
+    min-height: clamp(120px, 22vh, 180px); border-radius: 1rem;
+    background-color: var(--s2s-green); color: #fff; text-decoration: none;
+    font-size: 1.9rem; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.12);
+    transition: background-color .15s, transform .05s;
+}
+.dave-btn i { font-size: 2.4rem; line-height: 1; }
+.dave-btn:hover, .dave-btn:focus-visible { background-color: var(--s2s-green-dark); color: #fff; }
+.dave-btn:active { transform: scale(.98); }
+.dave-btn.disabled { background-color: #adb5bd; cursor: not-allowed; }
+.dave-btn small { font-size: .85rem; font-weight: 500; }

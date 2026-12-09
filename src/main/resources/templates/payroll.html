@@ -163,7 +163,7 @@
                                 <span class="min-w-0">
                                     <span class="d-block fw-semibold text-truncate" th:text="${e.user.getName()}">Name</span>
                                     <span class="d-block small text-muted">
-                                        <span th:text="${e.user.accountType.name() == 'MANAGER' ? 'Manager' : (e.user.accountType.name() == 'TECHNICIAN' ? 'Technician' : 'Staff')}">Technician</span>
+                                        <span th:text="${e.user.accountType.label()}">Technician</span>
                                         <span th:if="${e.clockedIn}" class="text-success">· on the clock</span>
                                         <span th:if="${e.flaggedCount > 0}" class="text-danger" th:text="${'· ' + e.flaggedCount + ' to check'}">· 1 to check</span>
                                     </span>

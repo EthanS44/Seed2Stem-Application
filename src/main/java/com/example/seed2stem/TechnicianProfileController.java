@@ -51,7 +51,7 @@ public class TechnicianProfileController {
     public String listTechnicians(HttpSession session, Model model) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
-        if (user.getAccountType() != AccountType.MANAGER
+        if (!user.getAccountType().isManagerLevel()
                 && user.getAccountType() != AccountType.DEVELOPER) {
             return "redirect:/dashboard/home-dashboard";
         }
@@ -124,7 +124,7 @@ public class TechnicianProfileController {
     public String technicianProfile(@PathVariable Long id, HttpSession session, Model model) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
-        if (user.getAccountType() != AccountType.MANAGER
+        if (!user.getAccountType().isManagerLevel()
                 && user.getAccountType() != AccountType.DEVELOPER) {
             return "redirect:/dashboard/home-dashboard";
         }
@@ -162,7 +162,7 @@ public class TechnicianProfileController {
                                 RedirectAttributes redirectAttributes) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
-        if (user.getAccountType() != AccountType.MANAGER
+        if (!user.getAccountType().isManagerLevel()
                 && user.getAccountType() != AccountType.DEVELOPER) {
             return "redirect:/dashboard/home-dashboard";
         }
@@ -185,7 +185,7 @@ public class TechnicianProfileController {
                                   HttpSession session, Model model) {
         User user = (User) session.getAttribute("loggedInUser");
         if (user == null) return "redirect:/auth/login";
-        if (user.getAccountType() != AccountType.MANAGER
+        if (!user.getAccountType().isManagerLevel()
                 && user.getAccountType() != AccountType.DEVELOPER) {
             return "redirect:/dashboard/home-dashboard";
         }

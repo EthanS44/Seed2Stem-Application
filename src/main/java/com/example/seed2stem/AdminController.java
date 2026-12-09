@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 public class AdminController {
 
     private static final List<AccountType> ROLES =
-            List.of(AccountType.TECHNICIAN, AccountType.MANAGER, AccountType.DEVELOPER);
+            List.of(AccountType.TECHNICIAN, AccountType.MANAGER, AccountType.DAVE, AccountType.DEVELOPER);
 
     private final AdminService adminService;
 

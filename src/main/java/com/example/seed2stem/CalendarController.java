@@ -97,7 +97,7 @@ public class CalendarController {
     }
 
     private static boolean isStaff(User user) {
-        return user.getAccountType() == AccountType.MANAGER || user.getAccountType() == AccountType.DEVELOPER;
+        return user.getAccountType().isManagerLevel() || user.getAccountType() == AccountType.DEVELOPER;
     }
 
     /** Matches the status pills used elsewhere in the app. */

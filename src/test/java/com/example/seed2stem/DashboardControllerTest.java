@@ -67,6 +67,48 @@ class DashboardControllerTest {
     }
 
     @Test
+    void homeDashboard_dave_opensHomeDave() {
+        User dave = new User("dave", "hashed", "Dave", "User", AccountType.DAVE);
+        session.setAttribute("loggedInUser", dave);
+        assertEquals("redirect:/dashboard/dave", controller.homeDashboard(session));
+    }
+
+    @Test
+    void daveHome_showsCloneTriggerHarvestLinkedToTheirTasks() {
+        User dave = new User("dave", "hashed", "Dave", "User", AccountType.DAVE);
+        session.setAttribute("loggedInUser", dave);
+        when(taskRepo.findByBatchActionAndDeletedFalse(any())).thenAnswer(i -> {
+            Task t = new Task();
+            t.setId(switch ((BatchAction) i.getArgument(0)) {
+                case CLONING -> 4L; case TRANSFER_TO_FLOWER -> 6L; case HARVEST -> 8L; default -> 99L; });
+            return List.of(t);
+        });
+        Model model = new ConcurrentModel();
+
+        assertEquals("dave-home", controller.daveHome(session, model));
+        @SuppressWarnings("unchecked")
+        List<DashboardController.DaveButton> buttons = (List<DashboardController.DaveButton>) model.getAttribute("buttons");
+        assertEquals(List.of("Clone", "Trigger", "Harvest"), buttons.stream().map(DashboardController.DaveButton::label).toList());
+        assertEquals(List.of(4L, 6L, 8L), buttons.stream().map(DashboardController.DaveButton::taskId).toList());
+    }
+
+    @Test
+    void daveHome_otherAccountsAreSentToTheirOwnHome() {
+        session.setAttribute("loggedInUser", managerUser);
+        assertEquals("redirect:/dashboard/home-dashboard", controller.daveHome(session, new ConcurrentModel()));
+    }
+
+    @Test
+    void accountType_daveIsAManagerThatDoesNotClockIn() {
+        assertTrue(AccountType.DAVE.isManagerLevel());
+        assertTrue(AccountType.DAVE.isClockExempt());
+        assertFalse(AccountType.MANAGER.isClockExempt());
+        assertFalse(AccountType.TECHNICIAN.isManagerLevel());
+        assertEquals("Dave", AccountType.DAVE.label());
+        assertEquals("Technician", AccountType.TECHNICIAN.label());
+    }
+
+    @Test
     void homeDashboard_manager_redirectsToManagerDashboard() {
         session.setAttribute("loggedInUser", managerUser);
 

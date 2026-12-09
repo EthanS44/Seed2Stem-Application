@@ -32,7 +32,7 @@
                         <div>
                             <div class="fw-semibold fs-5" th:text="${user.getName()}">Name</div>
                             <span class="pill" th:classappend="${user.getAccountType().name() == 'TECHNICIAN'} ? '' : 'ok'"
-                                  th:text="${#strings.capitalize(#strings.toLowerCase(user.getAccountType().name()))}">Technician</span>
+                                  th:text="${user.getAccountType().label()}">Technician</span>
                         </div>
                     </div>
                     <dl class="row mb-0 small">

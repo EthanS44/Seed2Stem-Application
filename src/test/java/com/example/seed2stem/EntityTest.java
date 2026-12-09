@@ -251,7 +251,8 @@ class EntityTest {
 
     @Test
     void accountType_allValuesExist() {
-        assertEquals(4, AccountType.values().length);
+        assertEquals(5, AccountType.values().length);
+        assertNotNull(AccountType.valueOf("DAVE"));
         assertNotNull(AccountType.valueOf("TECHNICIAN"));
         assertNotNull(AccountType.valueOf("MANAGER"));
         assertNotNull(AccountType.valueOf("ADMIN"));
